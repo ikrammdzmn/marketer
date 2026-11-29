@@ -317,3 +317,63 @@
 2026-11-23 00:38:45 INFO skip 2026-11-22 (newer than latest_available)
 2026-11-23 00:38:57 INFO OK 2026-11-21 videos=178 imp_filled=39 (pages n/a)
 2026-11-23 00:38:57 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 178 video-days, 39 imp calls, 0.3 min
+2026-11-24 00:30:02 INFO backfill start db=prod range=2026-11-22..2026-11-23 dry_run=False (deadline 25 min)
+2026-11-24 00:30:04 INFO token ok (len=143)
+2026-11-24 00:30:04 INFO class map: 26 accounts
+2026-11-24 00:30:04 INFO latest_available_date=2026-11-22
+2026-11-24 00:30:04 INFO skip 2026-11-23 (newer than latest_available)
+2026-11-24 00:30:29 INFO OK 2026-11-22 videos=206 imp_filled=46 (pages n/a)
+2026-11-24 00:30:29 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 206 video-days, 46 imp calls, 0.4 min
+2026-11-25 00:30:02 INFO backfill start db=prod range=2026-11-23..2026-11-24 dry_run=False (deadline 25 min)
+2026-11-25 00:30:09 INFO token ok (len=143)
+2026-11-25 00:30:09 INFO class map: 26 accounts
+2026-11-25 00:30:10 INFO latest_available_date=2026-11-23
+2026-11-25 00:30:10 INFO skip 2026-11-24 (newer than latest_available)
+2026-11-25 00:30:24 INFO OK 2026-11-23 videos=206 imp_filled=39 (pages n/a)
+2026-11-25 00:30:24 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 206 video-days, 39 imp calls, 0.4 min
+2026-11-25 00:30:28 INFO queue hook exit=0 tail=42
+2026-11-25 00:30:27 INFO rank 4 video=7368404788473564436 user=dr.samhan gmv=2349.96 orders=34 views=16617
+2026-11-25 00:30:27 INFO rank 5 video=7646335771154255125 user=nursuhanabakar99 gmv=1944.25 orders=30 views=164574
+2026-11-25 00:30:27 INFO queue batch=2026-11-24_30d_top5 rows=5 ready=true
+
+2026-11-26 00:30:01 INFO backfill start db=prod range=2026-11-24..2026-11-25 dry_run=False (deadline 25 min)
+2026-11-26 00:30:04 INFO token near expiry, refreshing (old len=79)
+2026-11-26 00:30:04 INFO token refreshed ok (new len=143)
+2026-11-26 00:30:04 INFO token ok (len=143)
+2026-11-26 00:30:04 INFO class map: 26 accounts
+2026-11-26 00:30:04 INFO latest_available_date=2026-11-24
+2026-11-26 00:30:04 INFO skip 2026-11-25 (newer than latest_available)
+2026-11-26 00:30:19 INFO OK 2026-11-24 videos=214 imp_filled=44 (pages n/a)
+2026-11-26 00:30:19 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 214 video-days, 44 imp calls, 0.3 min
+2026-11-26 00:30:29 INFO queue hook exit=0 tail=42
+2026-11-26 00:30:24 INFO rank 4 video=7368404788473564436 user=dr.samhan gmv=2423.45 orders=35 views=17146
+2026-11-26 00:30:24 INFO rank 5 video=7646335771154255125 user=nursuhanabakar99 gmv=1989.82 orders=31 views=166907
+2026-11-26 00:30:24 INFO queue batch=2026-11-24_30d_top5 rows=5 ready=true
+
+2026-11-27 00:30:02 INFO backfill start db=prod range=2026-11-25..2026-11-26 dry_run=False (deadline 25 min)
+2026-11-27 00:30:05 INFO token ok (len=143)
+2026-11-27 00:30:05 INFO class map: 26 accounts
+2026-11-27 00:30:05 INFO latest_available_date=2026-11-25
+2026-11-27 00:30:05 INFO skip 2026-11-26 (newer than latest_available)
+2026-11-27 00:30:23 INFO OK 2026-11-25 videos=245 imp_filled=61 (pages n/a)
+2026-11-27 00:30:23 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 245 video-days, 61 imp calls, 0.3 min
+2026-11-27 00:30:38 INFO queue hook exit=0 tail=51
+2026-11-27 00:30:27 INFO rank 4 video=7368404788473564436 user=dr.samhan gmv=2559.20 orders=37 views=17225
+2026-11-27 00:30:27 INFO rank 5 video=7646335771154255125 user=nursuhanabakar99 gmv=1864.88 orders=30 views=161656
+2026-11-27 00:30:27 INFO queue batch=2026-11-25_30d_top5 rows=5 ready=true
+
+2026-11-28 00:30:02 INFO backfill start db=prod range=2026-11-26..2026-11-27 dry_run=False (deadline 25 min)
+2026-11-28 00:30:05 INFO token ok (len=143)
+2026-11-28 00:30:05 INFO class map: 26 accounts
+2026-11-28 00:30:05 INFO latest_available_date=2026-11-26
+2026-11-28 00:30:05 INFO skip 2026-11-27 (newer than latest_available)
+2026-11-28 00:30:21 INFO OK 2026-11-26 videos=225 imp_filled=48 (pages n/a)
+2026-11-28 00:30:21 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 225 video-days, 48 imp calls, 0.3 min
+2026-11-28 00:30:25 INFO queue hook exit=0 tail=
+2026-11-28 00:30:24 INFO rank 4 video=7368404788473564436 user=dr.samhan gmv=2445.94 orders=35 views=17534
+2026-11-28 00:30:24 INFO rank 5 video=7708630050572143893 user=himcoffeebydrsamhan3 gmv=1917.22 orders=11 views=5792
+2026-11-28 00:30:24 INFO queue batch=2026-11-26_30d_top5 rows=5 ready=true
+
+2026-11-29 00:30:01 INFO backfill start db=prod range=2026-11-27..2026-11-28 dry_run=False (deadline 25 min)
+2026-11-29 00:30:14 ERROR FATAL db connect: failed to resolve host 'ep-raspy-term-b3d0kyx6-pooler.c-4.ap-southeast-1.aws.neon.tech': [Errno 11001] getaddrinfo failed
+2026-11-29 00:30:25 WARNING telegram failed: <urlopen error [Errno 11001] getaddrinfo failed>

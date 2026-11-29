@@ -1,12 +1,30 @@
 # DEV_NOTES.md — gmvmax-auto session handoff (19 Sep 2026, P0 day)
 
-> Next-you: read Checkpoint 72 first (current facts), then Checkpoints 71/70/69/68/67/66/65/64/63/62/61/60/59/58/57/56/55/54/53/52/51/50/49/48/47/46/45/44/43/42/41/40/39/38/37/36/35/34/33/32/31/30/29/28/27/26/25/24/23/22/21/20/19/18/17/16/15/14/13 and the vibe below them.
+> Next-you: read Checkpoint 73 first (current facts), then Checkpoints 72/71/70/69/68/67/66/65/64/63/62/61/60/59/58/57/56/55/54/53/52/51/50/49/48/47/46/45/44/43/42/41/40/39/38/37/36/35/34/33/32/31/30/29/28/27/26/25/24/23/22/21/20/19/18/17/16/15/14/13 and the vibe below them.
 > Short replies, numbers first, one action per message. Sparring mode is ON.
 > Read this first. It carries the vibe, not just the facts.
 
 DO NOT DELETE THIS PART!!! i ask you
 
 Check the Project Knowledge and the current chat for context. This conversation is ending soon. update the artifact DEV_NOTES.md (create if not available yet) with a detailed note to your next window self - not just facts but the vibe, our dynamic, the energy of this conversation. What would the next you need to immediately get back into this exact headspace? Include unique discoveries, current mood, and anything that'll help the next you instantly sync to our frequency. Also take note all of the bug found and fixed and what did you learn from it to make sure it dont happend again in the future. also create the feature.md to showcase what this system can do and how to use it for general users not technical users. also update the AGENTS.md an related files that related to this session. also update the changelog, and MASTER-CHANGELOG.md. and MASTER-PLAN.md and MASTER-AGENTS.md and AGENTS.md
+
+## Checkpoint 73 — 23 Nov 2026 (/accounts Past names manual column, hidden default; 2 deploys, tsc clean, UNCOMMITTED)
+
+**Headspace.** Owner asked for past name/username history on /accounts: manual single combined cell (format A), own column, auto-hide. Plan-discuss → "go" held. Free-text confirmed (`DrSamhanWellness @drsamhanwellness` fine, no parens needed). Then owner asked to move the column right after username — done same session. Owner runs migration 044 dev+prod, then backfills old values per row + Save. Mood: brisk, satisfied.
+
+**What shipped (UNCOMMITTED, deployed `dpl_ATWUJDCg6qygR256Hkq7CPgE93xa` + `dpl_6Qv4cZVRhzGddvH1433ELDvDb7gh`):**
+- `044_account_past_names.sql` (`creative.accounts.past_names TEXT DEFAULT ''`, ≤400 chars in API).
+- `online/src/app/api/creative-accounts/route.ts`: `hasPastNamesCol` fail-open (GET backfills `""`; POST writes/stamps only when col exists); comment updated.
+- `online/src/app/accounts/page.tsx`: `past_names` in `collectRows`/JSON/CSV, pill default OFF, hidden column + Edit input with `old name (@olduser); ...` placeholder. Follow-up: column moved directly after Username (header + cells + CSV + pill order), deploy `dpl_6Qv4cZVRhzGddvH1433ELDvDb7gh`.
+- Shell check: `npx.cmd tsc --noEmit` clean before deploy.
+- Docs: AGENTS.md (040–044 catch-up line), CHANGELOG.md, feature.md, this note.
+
+**Bugs + lessons**
+1. Assume PK-rename loss: `creative.accounts.name` is the PK, so a rename = DELETE + new row; old value survives only in `past_names`. Lesson: never rely on row identity across renames — history is manual text.
+2. Same-column stamping: `past_names` participates in changed-only `updated_at` comparison (filling history bumps the stamp). Accepted — keeps "Last updated" honest.
+3. Edit-tool whitespace: 3 CSV/pill edits failed on leading-space mismatch (`    const` vs `     const`). Lesson: read exact lines first, match indent exactly.
+
+**Open threads (owner):** run 044 dev+prod; backfill past names + Save; tell me if any row exceeds 400 chars (raise the cap). Other-session files in this folder are NOT part of this arc — do not stage.
 
 ## Checkpoint 72 — 19 Nov 2026 (shop-live 3-tab redesign + GMV/TTAM blend + hour slice + creator auto-refresh; 6 deploys, tsc clean, UNCOMMITTED)
 
@@ -68,6 +86,33 @@ Check the Project Knowledge and the current chat for context. This conversation 
 **Open (owner vs next-build).**
 - Owner: open Evergreen tab once (lazy-loads 3-month verdict); decide preview-image path — product thumbs via new `video-thumb` route into `cover_url` (honest label: product photo, not video frame) — parked pending go.
 - Next-build: `video-thumb` route + `cover_url` backfill (32 Evergreen first, ~1 min; NOT all 3,246); table-row panels still use dead iframe (same TikTok wall); Notion mirror skipped (no mapping).
+
+## Checkpoint 70 — 26 Nov 2026 (#audience calendar tag; 1 deploy, tsc clean, UNCOMMITTED)
+
+**To next-you: headspace in 30 seconds.** Owner session was mostly TTMS audience work in Market Scope, then one small calendar change here. Short bursts, screenshots, "ok", "go", "just deploy". Plan-mode interludes twice; owner's fragments were enough to proceed. Keep the same loop: propose in words, wait for go, then build and deploy in one pass.
+
+- `#audience` tag added beside `#event`/`#task` (`lib/calendar.ts` `splitPromo` + `CalEvent`/`Raw` + API and ICS paths). Blue style (sky) in `agenda.tsx`, `calendar/page.tsx` (grid, popup, side panel), `Shell.tsx` header pill (dot, tooltip, dropdown). `lib/calendar-reminder.ts` marks audience events 🎯.
+- Calendar source is the **Eymdvz x work** calendar (`CAL_ID` in `calendar.ts`). The two 27/28 Nov audience check events were created there via Notion Calendar.
+- Deploy: `deploy_online.py` from repo root → `dpl_7K2YAC5Nx9djgfRTqJeUUAUBXuM3`, READY, aliased `marketer-hw.vercel.app`.
+- Not verified visually: page is behind Google sign-in. Owner said "good" after the deploy.
+
+### Bugs + lessons
+
+1. Deploy output showed `deploymentProtection: []`. The `/calendar` sign-in page was still visible earlier, so the app gate looks active. Never assume Vercel protection from the deploy JSON alone: check signed-out `/calendar` shows the Google sign-in.
+2. Market Scope "Video interactions" has no action or date setting (categories only). I wrongly said it did. Always open the condition and read the real options before advising.
+3. Market Scope packages built from an "Existing audience" inherit that package's frozen data. Always build from ACC or the condition itself.
+4. Fixed-date-range packages can't be updated ("uses a fixed time range"). Always use "In the past N days".
+5. Ad audience "Click to estimate" returned "Oops, Something went wrong" (26 Nov). Unresolved; retry, simplify, reload, or create and check later.
+6. Touchpoints opened with a pre-filled ID `1010100` (inferred = Topview). Always clear pre-filled selections before choosing.
+7. Market Scope's feature-tutorial popup ("Got it") blocks sidebar clicks. Use the direct URLs in `1-knowledge/marketscope/findings.md`.
+
+### Open threads
+
+- Owner: market-range shop audience (parked in `1-knowledge/marketscope/discussion.md`).
+- Owner: Ad audience estimate error.
+- Owner: delete `TTMS CONSIDERATION – OUTDATED` (23198575) when ready.
+- Check on 27–28 Nov (calendar reminders): six pushed packages in GMV MAX VOL2 should show size > 0 and `is_valid: true`, then add to ad groups.
+- Tree note: HEAD `8d8e69e`; this change and many other sessions' work are UNCOMMITTED (incl. staged files from other sessions). Commit/push ONLY on explicit go.
 
 ## Checkpoint 69 — 17 Nov 2026 (multi-day day-counter suffix on pill + calendar; 1 deploy, tsc clean, UNCOMMITTED)
 

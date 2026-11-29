@@ -505,6 +505,8 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--no-notify", action="store_true")
     ap.add_argument("--max-minutes", type=float, default=25)
+    ap.add_argument("--no-queue", action="store_true",
+                    help="skip the top-5 analysis queue build at the end")
     a = ap.parse_args()
     t0 = time.time()
     deadline = t0 + a.max_minutes * 60
@@ -619,6 +621,19 @@ def main():
     if not a.no_notify and not a.dry_run:
         icon = "🚨" if (fail_days or ok_days == 0) else "✅"
         send_tg(f"{icon} {summary}" + (f"\n{'; '.join(fails[:3])}" if fails else ""))
+    # Queue build for the Codex analysis task (best-effort, never fails the run).
+    # Batch-ready marker lands only after all rows commit (043).
+    if not a.no_queue and not a.dry_run and ok_days > 0:
+        try:
+            import subprocess
+            qr = subprocess.run(
+                [sys.executable, os.path.join(HERE, "seller-queue.py"),
+                 "--db", a.db],
+                capture_output=True, text=True, timeout=300)
+            LOG.info("queue hook exit=%d tail=%s", qr.returncode,
+                     (qr.stdout or qr.stderr or "")[-300:])
+        except Exception as e:
+            LOG.warning("queue hook skipped: %s", e)
     try:
         con.close()
     except Exception:

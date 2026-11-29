@@ -2,6 +2,13 @@
 
 Newest first. One line per shipped step. Rollup: `1-MASTER/MASTER-CHANGELOG.md`.
 
+## 23 Nov 2026 — /accounts Past names column (manual, hidden default; UNCOMMITTED, 1 deploy)
+
+- `044_account_past_names.sql` (owner runs dev+prod): `creative.accounts.past_names` TEXT DEFAULT '' (format A: `old name (@olduser); ...`, ≤400 chars, display-only).
+- `/accounts`: Past names pill default OFF (auto-hide), hidden column + Edit-mode input, carried through Save/CSV/JSON; API fail-open pre-044 (`GET` backfills `""`, `POST` writes only when col exists).
+- Deploy: `dpl_ATWUJDCg6qygR256Hkq7CPgE93xa` (tsc clean).
+- Follow-up: Past names column moved directly after Username (header + cells + CSV + pill order), deploy `dpl_6Qv4cZVRhzGddvH1433ELDvDb7gh`.
+
 ## 19 Nov 2026 — shop-live 3-tab redesign + GMV/TTAM blend + hour slice + creator auto-refresh (tsc clean, 6 deploys, UNCOMMITTED)
 
 - Room picker (`dpl_GnNhV96zWzHLh69TWopXr4wH9xLC`, owner manual-deployed same tree): creator-grouped picker with room IDs, MYT start times, filter box, Copy ID, Load-more paging.
@@ -23,6 +30,10 @@ Newest first. One line per shipped step. Rollup: `1-MASTER/MASTER-CHANGELOG.md`.
 - 91-day backfill (background, 0 failed): 15 Aug→13 Nov, ~19.8k video-days, 3,577 imp calls, ~27.6 min over 3 chunks; digests in topic 30.
 - Kuat month-buckets (`dpl_9ffHfDN2hcNEbDjDcGVUm85gmNPd`): new `GET /api/seller-creative/evergreen` (last 3 full months, per-video o1/o2/o3, no LIMIT); Kuat = 3/3 months + ROI≥2.86 (zero-cost passes); prod truth 32 Evergreen / 17 Kuat; buckets auto-roll.
 - Player rescue + rollback (`dpl_24QQMKPNq6gCyByuzJgM7jo1fuQN` built, `dpl_9J15UYA61EpDcJUShxd37jUxzPHV` rolled back): TikTok's player/v1 gated server-side (fresh oEmbed links fail identically; oEmbed has no thumbnail_url — verified live); panels restored to original iframes.
+
+## 26 Nov 2026 — #audience calendar tag (tsc clean, 1 deploy `dpl_7K2YAC5Nx9djgfRTqJeUUAUBXuM3`, UNCOMMITTED)
+
+- `#audience` tag: blue style + Audience chip across agenda, calendar grid/popup/side panel, header pill; Telegram reminder marks 🎯. Same parsing pattern as `#event`/`#task`.
 
 ## 17 Nov 2026 — multi-day day-counter suffix on pill + calendar (tsc clean, 1 deploy, UNCOMMITTED)
 

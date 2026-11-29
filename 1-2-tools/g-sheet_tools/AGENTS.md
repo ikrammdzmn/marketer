@@ -21,6 +21,10 @@ no npm, no build). Each tool gets its own subfolder with `plan.md` +
   `account info` E34:G (text + painted color + scope), partial
   `SEARCH` match on col E, manual Refresh menu. Own `AGENTS.md` (spec) +
   `DEV_NOTES.MD` + `feature.md` + `CHANGELOG.md`. ASCII rules below apply.
+- `ads-id-live-dashboard/` - layout spec + changelog for `ADS ID`
+  spreadsheet `live dashboard` tab (`gid=585168799`): single input block
+  `B2:B21`, Col E-G unit economics/diagnostics/strengths, `B45:D52` KPI
+  matrix, `I1:R2` session log strip. See `DEV_NOTES.md`.
 - Future tools root here the same way (one folder per tool).
 
 ## Sheet contract (aff-notify)

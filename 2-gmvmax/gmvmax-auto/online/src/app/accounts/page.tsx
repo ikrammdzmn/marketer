@@ -24,8 +24,8 @@ export default function AccountsPage() {
   const [saving, setSaving] = useState(false);
   const [showExport, setShowExport] = useState(false);
   const [acctCols, setAcctCols] = useState<Record<string, boolean>>(() => {
-    try { return { name: true, username: true, account_id: true, identity_id: true, note: true, active: true, live: true, live_note: true, top_affiliate: true, updated_at: true, row_num: true, ...JSON.parse(localStorage.getItem("creative-acct-cols") ?? "{}") }; }
-    catch { return { name: true, username: true, account_id: true, identity_id: true, note: true, active: true, live: true, live_note: true, top_affiliate: true, updated_at: true, row_num: true }; }
+    try { return { name: true, username: true, account_id: true, identity_id: true, note: true, active: true, live: true, live_note: true, past_names: false, top_affiliate: true, updated_at: true, row_num: true, ...JSON.parse(localStorage.getItem("creative-acct-cols") ?? "{}") }; }
+    catch { return { name: true, username: true, account_id: true, identity_id: true, note: true, active: true, live: true, live_note: true, past_names: false, top_affiliate: true, updated_at: true, row_num: true }; }
   });
 
   const authHeader = { "Authorization": `Bearer ${process.env.NEXT_PUBLIC_PRESET_WRITE_KEY ?? ""}` };
@@ -117,9 +117,10 @@ export default function AccountsPage() {
       const identity_id = String(a.identity_id ?? "").trim();
       const note = String(a.note ?? "").trim();
       const live_note = String(a.live_note ?? "");
-      if (!name && !username && !account_id && !identity_id && !note && !live_note.trim()) return; // skip blank rows
+      const past_names = String(a.past_names ?? "");
+      if (!name && !username && !account_id && !identity_id && !note && !live_note.trim() && !past_names.trim()) return; // skip blank rows
       if (!name) { bad = i + 1; return; }
-      rows.push({ name, username, account_id, identity_id, note, active: a.active !== false, live: a.live === true, live_note, top_affiliate: a.top_affiliate === true });
+      rows.push({ name, username, account_id, identity_id, note, active: a.active !== false, live: a.live === true, live_note, past_names, top_affiliate: a.top_affiliate === true });
     });
     return { rows, bad };
   }
@@ -198,9 +199,9 @@ export default function AccountsPage() {
     const { rows } = collectRows();
     const byName = new Map(accounts.map((a: any) => [String(a.name ?? "").trim(), a.updated_at ?? ""]));
     const q = (s: any) => `"${String(s ?? "").replace(/"/g, '""')}"`;
-    const lines = ["Account name,Username,Account ID,Ads Identity ID,Note,Active,Live,Live note,Top affiliate,Last updated"];
+    const lines = ["Account name,Username,Past names,Account ID,Ads Identity ID,Note,Active,Live,Live note,Top affiliate,Last updated"];
     rows.forEach((a) => {
-      lines.push([q(a.name), q(a.username), q(a.account_id), q(a.identity_id), q(a.note),
+      lines.push([q(a.name), q(a.username), q(a.past_names ?? ""), q(a.account_id), q(a.identity_id), q(a.note),
         a.active ? "TRUE" : "FALSE", a.live ? "TRUE" : "FALSE", q(a.live_note ?? ""),
         a.top_affiliate ? "TRUE" : "FALSE",
         q(byName.get(a.name) ?? "")].join(","));
@@ -294,7 +295,7 @@ export default function AccountsPage() {
         )}
       </div>
       <div className="mb-2 flex flex-wrap gap-1 text-[11px]">
-        {[["row_num", "No."], ["name", "Name"], ["username", "@username"], ["account_id", "ID"], ["identity_id", "Ads Identity ID"], ["note", "Note"], ["active", "Active"], ["live", "Live"], ["live_note", "Live note"], ["top_affiliate", "Top"], ["updated_at", "Updated"]].map(([k, label]) => (
+        {[["row_num", "No."], ["name", "Name"], ["username", "@username"], ["past_names", "Past names"], ["account_id", "ID"], ["identity_id", "Ads Identity ID"], ["note", "Note"], ["active", "Active"], ["live", "Live"], ["live_note", "Live note"], ["top_affiliate", "Top"], ["updated_at", "Updated"]].map(([k, label]) => (
           <button key={k} onClick={() => toggleAcctCol(k)} className={`rounded-full border px-2 py-0.5 ${acctCols[k] ? "border-zinc-600 text-zinc-200" : "border-zinc-800 text-zinc-600 line-through"}`}>{label}</button>
         ))}
       </div>
@@ -310,6 +311,7 @@ export default function AccountsPage() {
                   {editing && <th className="px-1 py-1" />}
                   {acctCols.name && <th className="px-1 py-1" title="Must match the Excel file exactly">Name</th>}
                   {acctCols.username && <th className="px-1 py-1" title="Display-only">Username</th>}
+                  {acctCols.past_names && <th className="px-1 py-1" title="Manual past name/username record, e.g. 'old name (@olduser); ...' — display-only, editable in Edit mode">Past names</th>}
                   {acctCols.account_id && <th className="px-1 py-1" title="TikTok account ID — display-only">Account ID</th>}
                   {acctCols.identity_id && <th className="px-1 py-1" title="Ads identity ID — display-only">Ads Identity ID</th>}
                   {acctCols.note && <th className="px-1 py-1" title="Display-only">Note</th>}
@@ -331,6 +333,7 @@ export default function AccountsPage() {
                         {editing && <td className="w-8 px-1 py-1"><span draggable title="Drag to reorder" onDragStart={() => setDragUid(a._uid)} onDragEnd={() => setDragUid(null)} className="cursor-move text-zinc-500">⠿</span></td>}
                         {acctCols.name && <td className="px-1 py-1">{editing ? <input value={a.name ?? ""} title={a.name ?? ""} onChange={(e) => patch(a._uid, { name: e.target.value })} placeholder="Exact account name" className="w-56 rounded bg-zinc-900 px-1 py-0.5" /> : <span title={a.name ?? ""} className="font-medium">{a.name}</span>}</td>}
                         {acctCols.username && <td className="px-1 py-1">{editing ? <input value={a.username ?? ""} title={String(a.username ?? "").trim().replace(/^@+/, "")} onChange={(e) => patch(a._uid, { username: e.target.value })} placeholder="username or @username" className="w-44 rounded bg-zinc-900 px-1 py-0.5" /> : (() => { const dispUser = String(a.username ?? "").trim().replace(/^@+/, ""); return <span title={dispUser} className="text-zinc-400">{dispUser ? `@${dispUser}` : "—"}</span>; })()}</td>}
+                        {acctCols.past_names && <td className="min-w-64 px-1 py-1">{editing ? <input value={a.past_names ?? ""} onChange={(e) => patch(a._uid, { past_names: e.target.value })} placeholder="e.g. Old Name (@olduser); Another (@user2)" className="w-64 rounded bg-zinc-900 px-1 py-0.5" /> : (a.past_names ? <span title={a.past_names ?? ""} className="block max-w-64 break-words text-zinc-500">{a.past_names}</span> : <span className="text-zinc-600">—</span>)}</td>}
                         {acctCols.account_id && <td className="px-1 py-1">{editing ? <input value={a.account_id ?? ""} title={a.account_id ?? ""} onChange={(e) => patch(a._uid, { account_id: e.target.value })} placeholder="ID (optional)" className="w-48 rounded bg-zinc-900 px-1 py-0.5 focus:w-64" /> : <span title={a.account_id ?? ""} className="break-all text-zinc-500">{a.account_id || "—"}</span>}</td>}
                         {acctCols.identity_id && <td className="px-1 py-1">{editing ? <input value={a.identity_id ?? ""} title={a.identity_id ?? ""} onChange={(e) => patch(a._uid, { identity_id: e.target.value })} placeholder="Identity ID (optional)" className="w-72 rounded bg-zinc-900 px-1 py-0.5 focus:w-96" /> : <span title={a.identity_id ?? ""} className="break-all text-zinc-500">{a.identity_id || "—"}</span>}</td>}
                         {acctCols.note && <td className="px-1 py-1">{editing ? <input value={a.note ?? ""} title={a.note ?? ""} onChange={(e) => patch(a._uid, { note: e.target.value })} placeholder="note (optional)" className="w-48 rounded bg-zinc-900 px-1 py-0.5" /> : <span title={a.note ?? ""} className="text-zinc-400">{a.note || "—"}</span>}</td>}

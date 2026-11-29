@@ -4,6 +4,11 @@ Repo-wide release record, newest first, in plain words. One line per shipped
 release per folder — detail lives in each folder's own changelog/plan (linked).
 Rule: whoever ships a folder release adds one line here the same session.
 
+## 29 Nov 2026
+
+- `g-sheet_tools` `ads-id-live-dashboard` documented (`ADS ID` / `live dashboard` tab: single `B2:B21` inputs, Col E–G live diagnostics + strengths wired to `B45:D52` Normal/Event KPIs, `I1:R2` log strip; sheet-only edits + docs, uncommitted)
+  -> `1-2-tools/g-sheet_tools/ads-id-live-dashboard/CHANGELOG.md`
+
 ## 19 Nov 2026
 
 - `gmvmax-auto` shop-live 3-tab redesign + GMV/TTAM blend + hour slice + creator auto-refresh (room picker grouped/filter/Load-more; `ads/ttam-options/blended/hourly-blend/hourly-probe` routes; strict-suggest manual TTAM ticks + fee %; hourly grains verified on prod; 6 deploys, tsc clean, uncommitted)

@@ -7,6 +7,7 @@ import { ModuleRedirect } from "../module-gate";
 import DateRangePicker from "../DateRangePicker";
 import { Hint } from "../hint";
 import { rangeLabel } from "@/lib/ttam-scores";
+import { AnalysisBadge, AnalysisBlock, analysisIndex } from "./analysis-block";
 
 // /seller-creative — Creative Seller Center (port of the claude-system
 // Creative Analisis dashboard). 5 tabs:
@@ -321,17 +322,29 @@ export default function SellerCreativePage() {
     ["ads", "Ads Manager"],
     ["evergreen", "Evergreen"],
   ];
+  const [anData, setAnData] = useState<any>(null);
+  const [top30, setTop30] = useState<any>(null);
+  const anIndex = analysisIndex(anData);
+  useEffect(() => {
+    fetch("/api/seller-creative/analysis").then((x) => x.json()).then((d) => setAnData(d)).catch(() => setAnData({ items: [] }));
+  }, []);
+  useEffect(() => {
+    const it = anData?.items?.[0];
+    if (!it?.period_start || !it?.period_end) return;
+    fetch(`/api/seller-creative/overview?startDate=${it.period_start}&endDate=${it.period_end}&accountClass=all&sort=gmv&limit=5`)
+      .then((x) => x.json()).then((d) => { if (!d.error) setTop30(d); }).catch(() => {});
+  }, [anData]);
 
   // Top-5 (Claude parity: single GMV-sorted list, no metric sub-tabs —
   // those belong to the Product GMV Max tab).
   const topBase: any[] = statusF === "all" ? rows : rows.filter((r: any) => r.status === statusF);
   const num = (v: unknown) => Number(v ?? 0);
   const byGmv = [...topBase].filter((r: any) => num(r.gmv) > 0).sort((a: any, b: any) => num(b.gmv) - num(a.gmv));
-  const curList = byGmv.slice(0, 5);
+  const curList = top30 ? (top30.rows ?? []).slice(0, 5) : byGmv.slice(0, 5);
   const shownList = curList;
   const metricLabel = "Gross Revenue";
   const topGmvSum = curList.reduce((s: number, r: any) => s + num(r.gmv), 0);
-  const totGmv = num(totals?.gmv);
+  const totGmv = top30 ? num(top30.totals?.gmv) : num(totals?.gmv);
   const sharePct = totGmv > 0 ? (topGmvSum / totGmv) * 100 : NaN;
   // Group benchmarks for Kenapa kuat (same filtered set as the list).
   const sOrd1kAvg = (() => { const v = topBase.filter((r: any) => Number(r.views) > 0).map((r: any) => Number(r.order_per_1k ?? NaN)).filter((x) => Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; })();
@@ -457,10 +470,10 @@ export default function SellerCreativePage() {
               {JSON.stringify(probeOut, null, 2)}
             </pre>
           )}
-          {rows.length > 0 && (
+          {(rows.length > 0 || top30) && (
           <div className="mb-3 rounded-xl border border-zinc-800 bg-zinc-950 p-3">
             <h3 className="font-medium text-zinc-100">Top 5 video: {metricLabel}</h3>
-            <p className="mb-2 text-[11px] text-zinc-500">Disusun ikut GMV dalam tempoh dipilih. Tekan petak video untuk main + data.</p>
+            <p className="mb-2 text-[11px] text-zinc-500">{top30 ? `Disusun ikut GMV 30 hari (${anData?.items?.[0]?.period_start ?? "—"} → ${anData?.items?.[0]?.period_end ?? "—"}) — tempoh sama dengan batch analisis.` : "Disusun ikut GMV dalam tempoh dipilih."} Tekan petak video untuk main + data.</p>
             <div className="space-y-2">
               {shownList.map((r: any, idx: number) => {
                 const open = openId === r.video_id;
@@ -501,6 +514,7 @@ export default function SellerCreativePage() {
                       </div>
                       <span className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium sm:inline ${r.account_class === "internal" ? "bg-sky-900 text-sky-200" : r.account_class === "top_affiliate" ? "bg-amber-900 text-amber-200" : r.account_class === "inactive" ? "bg-zinc-900 text-zinc-500" : "bg-zinc-800 text-zinc-300"}`}>{r.account_class === "top_affiliate" ? "Top Affiliate" : r.account_class ?? "affiliate"}</span>
                       <span className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium sm:inline ${r.status === "Winner" ? "bg-emerald-900 text-emerald-200" : r.status === "Baik" ? "bg-sky-900 text-sky-200" : "bg-zinc-800 text-zinc-300"}`}>{r.status ?? "—"}</span>
+                      <div className="hidden shrink-0 sm:block"><AnalysisBadge item={anIndex[String(r.video_id)]} /></div>
                       <div className="shrink-0 text-right tabular-nums">
                         <div className="text-[10px] text-zinc-500">GMV</div>
                         <div className="text-sm font-semibold text-zinc-100">RM{f0(num(r.gmv))}</div>
@@ -549,6 +563,7 @@ export default function SellerCreativePage() {
                               {winSignals.map((s, i) => <div key={i} className="text-zinc-400">Isyarat {i + 1}: {s}.</div>)}
                             </div>
                           )}
+                          <AnalysisBlock item={anIndex[String(r.video_id)]} />
                           <div className="mt-2 text-[11px] text-zinc-500">Had: tak tonton visual (potongan, teks atas skrin, ekspresi). Kata-kata seperti "hook kuat" bermaksud angka tinggi, bukan penilaian kreatif.</div>
                           <div className="mt-2 grid grid-cols-2 gap-1 text-[11px] text-zinc-400">
                             <div>Views: <span className="text-zinc-200">{f0(num(r.views))}</span></div>
@@ -593,6 +608,7 @@ export default function SellerCreativePage() {
                     <th className="px-2 py-1.5 text-right">Clicks</th>
                     <th className="px-2 py-1.5 text-center">GMV Max</th>
                     <th className="px-2 py-1.5 text-right">Days</th>
+                    <th className="px-2 py-1.5">Analisis</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -625,10 +641,11 @@ export default function SellerCreativePage() {
                         {r.in_gmvmax ? <span className="text-emerald-300">Ya</span> : <span className="text-zinc-500">Tidak</span>}
                       </td>
                       <td className="px-2 py-1.5 text-right tabular-nums">{r.days}</td>
+                      <td className="px-2 py-1.5"><AnalysisBadge item={anIndex[String(r.video_id)]} /></td>
                     </tr>
                     {openId === r.video_id && (
                     <tr className="border-b border-zinc-800/60 bg-black/20">
-                      <td colSpan={14} className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
+                      <td colSpan={15} className="px-2 py-2" onClick={(e) => e.stopPropagation()}>
                         <div className="flex flex-col gap-2 sm:flex-row">
                           <iframe
                             key={r.video_id}

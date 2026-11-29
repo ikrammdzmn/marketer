@@ -2,3 +2,5 @@
 .local_secrets.json
 cache/
 __pycache__/
+seller-queue.log
+nightly-shutdown.log

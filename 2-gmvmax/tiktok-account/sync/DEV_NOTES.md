@@ -507,3 +507,37 @@ verified in 2 calls. Short replies, one action per message held.
   and record the change in `DEV_NOTES.md` the same session. A version
   that lags the code (v18 did, for most of 23 Sep) makes live sheets
   lie about what wrote them. Resolves the v19 OPEN item above.
+
+## 26 Nov 2026 - "daily + manual not work" diagnosis (MYT, no code changes)
+
+- Vibe: owner reported daily sync AND manual both dead, then narrowed to
+  Dr. Samhan-only focus with relink deferred. Pure diagnosis session -
+  zero engine edits, zero deploys. Short-reply cadence held; owner debugs
+  by symptom one-liners, decides fast.
+- Facts: scheduled sync was NEVER dead. Logs prove it:
+  `sync-2026-11-24.log` 08:00 + 23:00 exit 0, `sync-2026-11-25.log`
+  08:00 + 17:24 exit 0. Every run writes 6 accounts and SKIPs the same 4
+  (`HIMCoffee by Dr Samhan`, `...1`, `... 2`, `... 3` - relink needed,
+  not linked). `dashboard/tokens/` has 10 files but none for those 4
+  names, so `ensure_access` raises RelinkNeeded (`sheet-sync.py:1084`)
+  and the engine skips by design. Dashboard "6 accounts" line is correct
+  output, not corruption. One real anomaly: 24 Nov 17:00 logged its
+  header + Running line then zero python output and no exit line before
+  the 23:00 header - that run died at spawn (box was already sick, see
+  below). "Manual not work" was the owner's console, not the script:
+  right-click Run showed nothing, fresh PowerShell had no `PS>` prompt
+  at all, blank even with `powershell -NoProfile` and `conhost
+  powershell -NoProfile`. My own shell probes hung too (Get-Content
+  >120s, CIM query >30s). Reboot fixed it. Owner then ran Dr. Samhan-only
+  manual (`--account "Dr. Samhan" --days 7` dry-run then live) - all green.
+- Bugs/lessons:
+  1. "Sync not work" splits three ways before touching code: (a) SKIP
+     relink lines in the log (expected, fix = relink), (b) dead slot with
+     header but no python output (spawn-time death, check box health),
+     (c) blank console with no prompt even under -NoProfile (terminal
+     host wedged, not the script - reboot). Always read the log tail
+     first; never assume one cause for "daily + manual".
+  2. Single-account runs merge Dashboard (`merge=True`, v14 fix) so the
+     Dr. Samhan-only focus is safe - other rows are preserved.
+- Open: owner relinks the 4 HIMCoffee variants later, then reruns
+  `--all --days 7`. Nothing parked for next-you beyond that.
