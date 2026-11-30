@@ -2,6 +2,16 @@
 
 Newest first. One line per shipped step. Rollup: `1-MASTER/MASTER-CHANGELOG.md`.
 
+## 30 Nov 2026 — /accounts ad-group drill restored (tsc clean, 1 deploy, UNCOMMITTED)
+
+- Drill UI was lost in the 29 Nov merge (page committed without it; Neon rows untouched): rebuilt `Ad groups · budget` (base) + `Booster · budget` columns, expandable tables (RM, ⚠ name flags, ended-greyed MYT schedule), `Sync ad groups` button + synced stamp, fail-open nightly `account_adgroups` step.
+- Deploy: `dpl_3SZaSX9kHU9ZpbGEmSdNRqFVqUb6` (tsc clean).
+- Follow-up: `ID` + `Ads Identity ID` columns default hidden (pills OFF) + settings key bumped to `creative-acct-cols-v2` so old browsers pick up fresh defaults; deploy `dpl_Bx5ZEvPvNtpyATPSCAfZouj5WLKP`.
+
+## 29 Nov 2026 — /accounts Past names redeploy verified (tsc clean, 1 deploy, UNCOMMITTED)
+
+- Redeployed prod (`dpl_7cXdpovA7NS4H9Ym4iYG4FC8wUiK`, `npx tsc --noEmit` clean): `/accounts` `Past names` pill now live (unticked by default; `044` already applied on dev+prod).
+
 ## 23 Nov 2026 — /accounts Past names column (manual, hidden default; UNCOMMITTED, 1 deploy)
 
 - `044_account_past_names.sql` (owner runs dev+prod): `creative.accounts.past_names` TEXT DEFAULT '' (format A: `old name (@olduser); ...`, ≤400 chars, display-only).

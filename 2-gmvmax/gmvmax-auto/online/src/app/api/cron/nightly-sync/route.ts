@@ -165,6 +165,17 @@ export async function GET(request: Request) {
         }
       }
     }
+    // Ad-group drill cache (fail-open): ENABLE base + booster groups per identity.
+    // Never blocks the shop metrics above; manual "Sync ad groups" covers urgent refresh.
+    try {
+      const { syncAccountAdgroups } = await import("@/lib/account-adgroups");
+      const ag = await syncAccountAdgroups();
+      results["account_adgroups"] = { ok: true, ...ag };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "sync failed";
+      console.error("[nightly-sync] account_adgroups failed, continuing", message);
+      results["account_adgroups"] = { ok: false, error: message };
+    }
     // Alert on shop 1 only (the money shop): other shops' token gaps are
     // recorded in results, not paged to Telegram every night.
     const shop1Keys = Object.keys(results).filter((k) => k.includes("_1_"));

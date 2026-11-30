@@ -1,12 +1,45 @@
 # DEV_NOTES.md — gmvmax-auto session handoff (19 Sep 2026, P0 day)
 
-> Next-you: read Checkpoint 73 first (current facts), then Checkpoints 72/71/70/69/68/67/66/65/64/63/62/61/60/59/58/57/56/55/54/53/52/51/50/49/48/47/46/45/44/43/42/41/40/39/38/37/36/35/34/33/32/31/30/29/28/27/26/25/24/23/22/21/20/19/18/17/16/15/14/13 and the vibe below them.
+> Next-you: read Checkpoint 75 first (current facts), then Checkpoints 74/73/72/71/70/69/68/67/66/65/64/63/62/61/60/59/58/57/56/55/54/53/52/51/50/49/48/47/46/45/44/43/42/41/40/39/38/37/36/35/34/33/32/31/30/29/28/27/26/25/24/23/22/21/20/19/18/17/16/15/14/13 and the vibe below them.
 > Short replies, numbers first, one action per message. Sparring mode is ON.
 > Read this first. It carries the vibe, not just the facts.
 
 DO NOT DELETE THIS PART!!! i ask you
 
 Check the Project Knowledge and the current chat for context. This conversation is ending soon. update the artifact DEV_NOTES.md (create if not available yet) with a detailed note to your next window self - not just facts but the vibe, our dynamic, the energy of this conversation. What would the next you need to immediately get back into this exact headspace? Include unique discoveries, current mood, and anything that'll help the next you instantly sync to our frequency. Also take note all of the bug found and fixed and what did you learn from it to make sure it dont happend again in the future. also create the feature.md to showcase what this system can do and how to use it for general users not technical users. also update the AGENTS.md an related files that related to this session. also update the changelog, and MASTER-CHANGELOG.md. and MASTER-PLAN.md and MASTER-AGENTS.md and AGENTS.md
+
+## Checkpoint 74 — 30 Nov 2026 (/accounts ad-group drill restored after merge loss; 1 deploy, tsc clean, UNCOMMITTED)
+
+**Headspace.** Owner reported TTAM ad groups "overwritten" after his commit+merge; screenshot showed drill columns gone entirely. Diagnosed read-only: drill UI was never committed (built uncommitted, dropped in 29 Nov merge `476a6f6`); lib + routes + migrations 040-044 WERE committed, Neon rows untouched (deploy never writes Neon; Edit+Save only rewrites `creative.accounts`). Owner said go — rebuilt straight from the earlier spec, no redesign.
+
+**What shipped (UNCOMMITTED, deployed `dpl_3SZaSX9kHU9ZpbGEmSdNRqFVqUb6`):**
+- `online/src/app/accounts/page.tsx`: Ad groups · budget (base: count + daily RM + lifetime, dayparting table) + Booster · budget (count + daily RM, ended-greyed + ended tag + ⚠ name flag + MYT schedule table), per-identity grouping, Dr. Samhan excluded from booster, `Sync ad groups` button + synced stamp, pills default ON.
+- `online/src/app/api/cron/nightly-sync/route.ts`: fail-open `account_adgroups` step (dynamic import, never blocks shop metrics).
+- Shell check: `npx.cmd tsc --noEmit` clean before deploy.
+- Docs: CHANGELOG.md, feature.md, this note; AGENTS.md 040-042 line already accurate.
+- Follow-up same day: `ID` + `Ads Identity ID` pills default OFF (settings key `creative-acct-cols-v2` so old browsers pick up fresh defaults); deploy `dpl_Bx5ZEvPvNtpyATPSCAfZouj5WLKP`.
+
+**Bugs + lessons**
+1. Uncommitted UI + later merge = silent feature loss. The lib/routes without the page rendered the drill invisible while data sat intact. Lesson: after any merge touching `accounts/page.tsx`, grep for `account-adgroups` in the page before deploying.
+2. No local Neon read path in this session (no SQL tool) — verified by code (nothing deletes `creative.account_adgroups` except sync's per-campaign prune of non-ENABLE rows). Lesson: when owner fears data loss, check writers first: only `syncAccountAdgroups` DELETEs, and only non-ENABLE rows per campaign.
+
+**Open threads (owner):** open `/accounts`, click Sync ad groups once, verify base ~10 / booster ~57 / RT 2 + ⚠ flags; push `476a6f6` + this work when ready (HEAD is 1 commit ahead of origin/main plus uncommitted tree). Other-session files in this folder are NOT part of this arc — do not stage.
+
+## Checkpoint 75 — 30 Nov 2026 (PCShutdown-1AM repair: broken schtasks action + em-dash parse errors; guard kept, UNCOMMITTED)
+
+**Headspace.** Different arc from the online work — I was the scheduler/status agent (tiktok-account side). Owner asked "why pc not auto shutdown". Found this folder's guarded task (moved 01:00 -> 03:00 + `nightly-shutdown.ps1` SKIP-when-busy guard) dead on two faults, both mine to fix, design kept intact. No sparring needed; owner just wanted it working ("ok good").
+
+**What shipped (UNCOMMITTED, localhost only):**
+- `PCShutdown-1AM` action repaired via `schtasks /change`: was `-File " C:\...\nightly-shutdown.ps1\` (missing closing quote + stray space/backslash — PowerShell never launched, Last Result error, no log). Now clean quoted path. Next run tonight 03:00.
+- `nightly-shutdown.ps1`: 3x UTF-8 em-dash -> `-` (PS 5.1 reads BOM-less files as ANSI; the bytes split a string literal = 7 parse errors, verified 0 after fix via `Language.Parser::ParseFile`). Guard logic untouched (SKIP while seller-backfill/queue/codex run).
+- Note: `schtasks /sc onlogon` needs admin (Access denied as owner) — tiktok-account autostart uses the Startup `.cmd` fallback instead; same constraint applies if this task ever needs re-registration.
+
+**Bugs + lessons (no new B-numbers claimed — your sequence owns those):**
+1. Diagnose task actions from `/query /xml`, never `/fo LIST` (wrapping fabricates stray `\`/spaces and hides the real missing quote).
+2. Scheduled .ps1 files stay pure ASCII — PS 5.1 + non-ASCII bytes = phantom parse-error clusters on one line. Suspect encoding before logic.
+3. Tree note: this folder has another active session (seller-backfill.log, accounts/page.tsx, nightly-sync route changed mid-session). I touched ONLY `nightly-shutdown.ps1` (3 chars) + this note. Do not stage.
+
+**Open (owner):** verify tonight 03:00 (`nightly-shutdown.log` shows SHUTDOWN vs SKIP + Last Result 0). Shell `Task Scheduler` GUI stays the fallback if CLI quoting ever looks off again.
 
 ## Checkpoint 73 — 23 Nov 2026 (/accounts Past names manual column, hidden default; 2 deploys, tsc clean, UNCOMMITTED)
 
@@ -24,7 +57,7 @@ Check the Project Knowledge and the current chat for context. This conversation 
 2. Same-column stamping: `past_names` participates in changed-only `updated_at` comparison (filling history bumps the stamp). Accepted — keeps "Last updated" honest.
 3. Edit-tool whitespace: 3 CSV/pill edits failed on leading-space mismatch (`    const` vs `     const`). Lesson: read exact lines first, match indent exactly.
 
-**Open threads (owner):** run 044 dev+prod; backfill past names + Save; tell me if any row exceeds 400 chars (raise the cap). Other-session files in this folder are NOT part of this arc — do not stage.
+**Open threads (owner):** backfill past names + Save on `/accounts` (prod redeploy `dpl_7cXdpovA7NS4H9Ym4iYG4FC8wUiK` on 29 Nov 2026 confirmed `Past names` pill live, unticked by default; `044` already applied dev+prod); tell me if any row exceeds 400 chars (raise the cap). Other-session files in this folder are NOT part of this arc — do not stage.
 
 ## Checkpoint 72 — 19 Nov 2026 (shop-live 3-tab redesign + GMV/TTAM blend + hour slice + creator auto-refresh; 6 deploys, tsc clean, UNCOMMITTED)
 
