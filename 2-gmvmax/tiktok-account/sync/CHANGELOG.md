@@ -1,5 +1,147 @@
 # CHANGELOG.md - sync/
 
+## 2026-11-30 - v31: seed-age idempotence (engine v27 -> v31)
+- `seed_age` compared C2 by display value, so once the array was live
+  every run mistook its own expansion for strays and rewrote all 10
+  tabs ("2,820 stray cells cleared" - all false positives). Now C2 is
+  compared with a FORMULA-render read (whitespace-insensitive) and a
+  healthy array is left untouched; only a missing/old formula or an
+  error display (#REF! from a real blocker) triggers the clear-first
+  rewrite. Verified live: dry-run now reports 10/10 "already correct".
+  Engine jumps v27 -> v31 because v28/v29/v30 are parked folder releases
+  on other tracks (mirror/launcher/migrate); footer reads v31.
+  Stub-verified (11 checks: healthy/normalized/blocked/missing/empty).
+
+## 2026-11-30 - v30: migrate-orphans one-off (no live write yet)
+- New `migrate-orphans.py` (MIGRATE v1): copies orphan pre-rename tab
+  rows into their canonical tabs (matched by Video ID, ticks/notes
+  verbatim, col C blanked for the array, checkbox-safe booleans,
+  newest-first, unparseable dates sink). Hardcoded pairs verified by
+  the 30 Nov overlap check (zero shared IDs - pure append, no
+  conflicts). --live migrates, --retire renames orphans OLD - ...,
+  default dry-runs both plans; `--migrate-orphans` CLI passthrough.
+  Retire-only runs need no --live (decoupled after owner picked
+  retire-only - --live alone migrates, --retire alone renames).
+  Stub-verified (14 checks) + live dry-run on real data: 960 + 1624 +
+  1015 + 976 rows to carry - but 0 ticks and 0 notes anywhere, so the
+  honest recommendation is retire-only unless the owner browses old
+  affiliate videos in-sheet.
+
+## 2026-11-30 - v29: launcher interactive menus + maint combo (engine untouched)
+- Menu 6+7 combined into one `Fast maintenance` entry (ticks refresh +
+  age reseed back-to-back, same scope; engine forbids both flags in one
+  call so `Invoke-Maint` runs them sequentially, second only if first
+  is green). Mirror slides 8->7. `--maint` CLI passthrough.
+- `run-sync.ps1` window/scope/end steps are in-console arrow-key menus
+  (`Read-ArrowPick`: up/down + Enter, 1-9 jump, Esc=back; no popup
+  window). Unavailable console keys (scheduler/pipe/ISE) fall back to
+  the exact old numbered Read-Host flow. Y/N confirms stay Read-Host.
+  Same-day popup experiment (`Out-GridView`) superseded: separate
+  window confused, and Back/select needed OK-button semantics - owner
+  feedback within the hour. PSParser 0 errors; shipped function
+  AST-extracted (5 params verified); fail-safe path proven live
+  (redirected stdin -> $null); interactive draw path proven live
+  (real console render). Owner live maint run: both halves green
+  (ticks 10 accounts, age 10/10 fixed) but two display bugs - $code
+  captured the whole engine log (function `return` collects ALL
+  uncaptured output; fixed by piping inner calls to Out-Host) and the
+  end menu fell back to Read-Host (cursor at buffer bottom after long
+  output, positioning past the end throws; fixed by reserving draw
+  rows up front).
+
+## 2026-11-30 - v28: mirror-accounts + launcher menu 8 (owner live write)
+- New `mirror-accounts.py` (MIRROR v1): one-way Neon creative.accounts
+  -> accounts.json. JSON key order preserved (sync slots!), Neon-only
+  rows append, JSON-only rows kept + warned (never deleted), case drift
+  keeps the JSON key + warns, substantive renames adopt the Neon name
+  only with past-names cover (else held + told to add Past names).
+  updatedAt stamped on change only; server.py file format matched
+  exactly (8 keys, LF, ensure_ascii=False, indent 2, backups pruned
+  to 10); --dry-run previews, Neon unreadable = exit 2.
+  Live dry-run on real data, then owner live writes: Dr Samhan
+  username+note mirrored, vinca.lover drift flagged, file settled to
+  0/0/0/26 (idempotence fix same day, owner-verified).
+- Launcher menu 8 mirrors through dry-run/live + loop (Invoke-Mirror,
+  --with psycopg), `--mirror-accounts` CLI passthrough; scope menu
+  skipped in mirror mode. PSParser 0 errors. Stub-verified (23 checks).
+- Post-ship fixes (same day, owner-hit twice): menu 8 first reported
+  "mirror not found" - real cause was NOT the path but PowerShell's
+  case-insensitivity: the `$mirror = $true` menu flag overwrote the
+  `$Mirror` script-path variable (error printed "not found: True").
+  Renamed the flag to `$doMirror` (lesson: never name a flag within
+  case-collision distance of a path variable in ps1). Also hardened
+  $SyncDir to absolute (relative invocation would resolve siblings
+  against $PWD) and the missing-file error now prints the path.
+  Mirror idempotence fix: drift notes without field changes stay
+  `keep` (warning still prints, old stamp kept) and a no-change run
+  skips the write entirely - owner runs proved repeat runs re-stamped
+  vinca.lover and spammed backups.
+- Pre-commit catch (same day, self-found in the accounts.json diff):
+  the merge emitted rows in Neon row order, silently moving one entry
+  and risking future tab renumbers. Rewrote the merge to iterate LOCAL
+  order (adopted renames take the old slot, Neon-only appends at the
+  end) - 22 stub checks green, live dry-run clean (0 updates, order
+  preserved).
+
+## 2026-11-30 - v27: Dashboard Account ID column (owner live run)
+- Dashboard widened `A1:J` -> `A1:K`: new col C `Account ID` (Neon
+  `account_id`, accounts.json `accountId` fallback, blank stays blank).
+  IDs are 19 digits (past 2^53), so col C is forced TEXT format -
+  Sheets would otherwise round trailing digits. Last-post date format
+  shifts G -> H. Merge detects the header: pre-v27 10-col rows are
+  shifted right (Followers never lands in C) and col C is backfilled
+  from the canonical ID map on any run; single runs preserve, full
+  runs populate. Stub-verified (14 checks incl. live Neon read);
+  owner live sync run 30 Nov (col C populated).
+
+## 2026-11-30 - v26: Neon is the rename source (owner live run)
+- `load_neon_past_names()` reads `creative.accounts.past_names` from
+  Neon prod (single source of truth - the /accounts Past names column;
+  no more duplicating old names into accounts.json). URL resolves
+  `NEON_URL_PROD` env then the sibling gmvmax-auto local secrets file;
+  ANY failure returns None and the run continues on local fields only.
+  Launcher passes `--with psycopg[binary]` (cached, tools repo untouched).
+- Username-aware claiming: `previous_usernames()` parses `(@user)`
+  tails + bare `@user` tokens, so username-only renames (Dr Samhan
+  `@affiliatedrsamhan1` -> `@tarixbydrsamhan1`) claim by `@olduser /`
+  prefix with zero accounts.json changes. Dashboard merge folds the
+  same way. Stub-verified (15 checks incl. live Neon read); owner live
+  sync run 30 Nov (tabs renamed in place, no dupes).
+
+## 2026-11-30 - v25: rename-aware sync (no live verify yet)
+- Renamed accounts keep their slot instead of starting a duplicate empty
+  tab. Record the prior `name` on the accounts.json entry (`previous_names`
+  list preferred, `renamed_from` string, or `past_names` format-A string
+  `old name (@olduser); ...` - same convention as the gmvmax-auto
+  /accounts Past names column), then run any normal sync:
+  old tab is renamed in place (gid kept, Run/Note ticks + age formula
+  survive), Dashboard row is reused + relabeled (no stale duplicate),
+  old palette slot is kept, and local cache/token files carry over.
+  `--account` also accepts an old name. Stub-verified (22 checks).
+  Superseded by v26 same arc before any live run; covered by the owner
+  live sync run 30 Nov.
+
+## 2026-11-30 - scheduler (3x daily), dashboard status page, shutdown repair
+- `setup-schedule.ps1`: registers `TikTokSync-Morning` 08:00,
+  `TikTokSync-Evening` 17:00, `TikTokSync-Night` 23:00 (each
+  `run-scheduled.ps1 --all --days 7`, WakeToRun, logs to
+  `logs/sync-YYYY-MM-DD.log`) + `PCShutdown-1AM` 01:00
+  (`shutdown /s /f /t 120`). Power-ON 07:00 stays a manual BIOS RTC step.
+  Dashboard autostart falls back to a Startup `.cmd` (onlogon schtasks
+  needs admin).
+- `run-scheduled.ps1`: new non-interactive wrapper (forwarded args,
+  ASCII append via `Out-String` + `Add-Content` - `Tee-Object` wrote
+  UTF-16 and garbled the dashboard log tail).
+- Dashboard `/api/schedule` + `/schedule` (Tailwind status page: task
+  table with Ready badges, shutdown/power-on/last-boot cards, log summary
+  + tail, 60s refresh) + `Sync status` link on `dashboard.html`.
+- `PCShutdown-1AM` repair: another session moved it to 03:00 with a
+  `gmvmax-auto/nightly-shutdown.ps1` guard, but its action string lost its
+  closing quote (PowerShell never started) and the script's UTF-8
+  em-dashes broke PS 5.1 parsing (reads BOM-less files as ANSI). Fixed the
+  quoting via `schtasks /change`, replaced 3 em-dashes with `-`. Guard
+  (skip while seller-backfill/queue/codex run) kept by design.
+
 ## 2026-10-01 - age formula: calendar-day semantics (no engine change)
 - `age_formula.txt` rebuilt: `INT(NOW()-VALUE)` counted 24h periods, so
   yesterday-afternoon videos read "today". Now `INT(TODAY())-INT(VALUE)`

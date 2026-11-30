@@ -541,3 +541,281 @@ verified in 2 calls. Short replies, one action per message held.
      Dr. Samhan-only focus is safe - other rows are preserved.
 - Open: owner relinks the 4 HIMCoffee variants later, then reruns
   `--all --days 7`. Nothing parked for next-you beyond that.
+
+## 30 Nov 2026 - v26 Neon-sourced renames (MYT, stub-verified, live open)
+
+- Vibe: owner picked B ("the vercel /accounts is main database") + prod
+  over dev on sight ("why not dev?" -> three reasons -> "ok go").
+  Fast arc, all decisions one-liners. Same dynamic as ever: owner
+  debugs by pointing, I verify by reading, then build.
+- Facts: Neon prod already holds 6 past_names (Dr Samhan username-only
+  `@affiliatedrsamhan1` -> `@tarixbydrsamhan1`; 4 Affiliate -> HIMCoffee
+  renames; `kuning` note; one `(acc biru)`-prefixed item). v25 keyed on
+  `name` only, so the username-only case would still have duplicated -
+  v26 adds `previous_usernames()` + `@olduser /` prefix claiming in
+  tabs AND Dashboard merge, so all 6 rows work with zero data cleanup.
+  `load_neon_past_names()` is fail-open (None on any failure; local
+  fields carry on). Launcher passes `--with psycopg[binary]` (verified
+  cached, tools repo untouched). `accounts.json` stays the slot list.
+- Bugs/lessons:
+  1. Quoted my own just-written text from memory twice for edit anchors
+     (write_dashboard signature, feature/AGENTS paragraphs) - Read or
+     grep the exact bytes first, EVERY time, even seconds later.
+  2. Same Read-indent trap (21 vs 20 spaces) is now a standing check:
+     repr-check any continuation-line anchor before editing.
+  3. Design win: matching by username PREFIX (not just name suffix)
+     turned dirty data (`(acc biru)` prefix, bare usernames) into
+     working input - prefer match rules that tolerate the owner's
+     actual entry style over demanding cleanup.
+- Open: owner dry-run then live on one renamed account. Uncommitted:
+  engine + launcher + sync docs + masters one-liners. MASTER-CHANGELOG
+  still carries the sibling Past-names line - leave that file
+  uncommitted.
+
+## 30 Nov 2026 - v28 mirror-accounts + menu 8 (MYT, stub-verified)
+
+- Vibe: owner asked "can integrate into dashboard or run-sync.ps1?" -
+  Plan answer (launcher, not dashboard) accepted instantly, "ok go".
+  Same cadence as ever: point, build, verify, ritual.
+- Facts: `mirror-accounts.py` (v1) one-way Neon -> accounts.json;
+  launcher menu 8 (dry-run/live/loop + `--mirror-accounts`
+  passthrough; scope skipped; PSParser 0 errors). Live dry-run on real
+  data: Dr Samhan username+note update, vinca.lover drift flagged, 24
+  unchanged, file untouched. Match ladder: exact -> cosmetic (keep key)
+  -> rename-adopt (past-names cover) / hold + warn. Engine import reuse
+  for past-names parsers (same convention as dashboard reuse).
+- Bugs/lessons:
+  1. My first test data used space-vs-dot VINCA as "case drift" - the
+     code correctly treated them as different names. Real data needed
+     the accountId+username same-slot rule. Lesson: test with the REAL
+     rows (grab them first), not invented near-misses.
+  2. Rename adoption without a hold-fallback would duplicate the tab on
+     uncovered renames - the gate (past-names cover or hold) is the
+     whole safety story. Lesson restated: never silently change identity
+     keys; adopt-or-hold, always with a printed reason.
+- Open: owner runs menu 8 live (writes accounts.json), then menu 1-7
+  sync. Uncommitted: v26 + v27 + v28 (engine + mirror + launcher +
+  sync docs + masters one-liners).
+
+## 30 Nov 2026 - v29 maint run: two display bugs, both fixed (MYT)
+
+- Owner ran menu 6 live: ticks + age both green, but the output showed
+  "Stopped with exit code <entire engine log>" and the end menu fell
+  back to typed. Root causes: (1) `$code = Invoke-Maint` captured the
+  engine's stdout - a function `return` collects ALL uncaptured output,
+  so pipe inner calls to Out-Host; the exit code is then the only
+  thing returned. (2) After ~40 lines of output the cursor sits at the
+  buffer bottom and positioning 3 rows below throws -> Read-Host
+  fallback; fixed by emitting the draw rows first (scrolls if needed).
+  Lesson: never trust `$code = FunctionWithNativeCalls` without
+  Out-Host (or | Out-Null + explicit code), and never position the
+  cursor below its current row without reserving room.
+- Next: owner reruns menu 6 to confirm clean output + arrow end menu.
+
+## 30 Nov 2026 - v30 CLOSED: retire-only, owner-executed (MYT)
+
+- Owner picked retire-only -> fixed the --retire-behind---live gate
+  (retire-only needs no --live) -> owner ran
+  `--migrate-orphans --retire` live: "Retired 4 orphan tab(s)."
+  Strip verified read-only: Dashboard + 10 canonical tabs in order,
+  4x OLD - ..., Sheet3 + account info untouched. No rows moved, by
+  design (overlap was 0, ticks were 0 - nothing to merge).
+- The v26-v31 stack is now fully done except the commit. Parked,
+  uncommitted, owner commits on ask. Next session starts here.
+
+## 30 Nov 2026 - v31 seed-age idempotence (MYT, stub + live verified)
+
+- Owner's menu-6 live run exposed it: "formula written, 2,820 stray
+  cells cleared" on EVERY tab, every run. Those weren't strays - the
+  display-value compare couldn't tell the array's own expansion from
+  blockers. Fix: FORMULA-render C2 compare (whitespace-insensitive) +
+  skip unless the display shows `#`; blocked arrays still heal via the
+  clear-first path. Live dry-run proof: 10/10 "already correct",
+  0 writes. Lesson: when a tool message cries wolf every run, fix the
+  detector, not the volume - the owner will ignore REAL warnings next.
+- Test-harness self-catch: my first stub failed on a stray `.execute()`
+  inside the new helper (X executes internally) - the stub caught it
+  before any live run. Stubs earn their keep.
+- Version call, recorded: engine v27 -> v31 (NOT v28 - folder v28 is
+  the parked mirror release; silent collision beats loud jump, so jump
+  loud with this note). Next engine change continues v32+.
+- Open: owner runs maint once more to see the quiet output. Then the
+  v26-v31 stack is fully green except the orphan decision + commit.
+
+## 30 Nov 2026 - v30 migrate-orphans built, dry-run surprises (MYT)
+
+- Built per plan: hardcoded pairs + build_merged (pure, dup-safe,
+  checkbox-safe, C blanked, newest-first) + --live / --retire +
+  `--migrate-orphans` CLI passthrough. Stub 14/14, parser 0 errors,
+  live dry-run clean. Then the dry-run changed the recommendation:
+  4,575 rows to carry but ZERO ticks and ZERO notes anywhere - so the
+  merge buys single-tab completeness only, not workflow state.
+  Honest call: retire-only (rename OLD, no row writes) unless owner
+  browses old affiliate videos in-sheet. Told owner exactly that.
+- Lesson: always dry-run against REAL data before recommending -
+  the stub tests proved the mechanism, only the live counts proved
+  the value (or lack of it). Same class as the seed-age strays find:
+  production data overrules clean-room reasoning.
+
+## 30 Nov 2026 - v29 popup -> arrow-key swap (MYT, owner-driven)
+
+- Owner on the popup: "< Back cant clicked" (screenshot) then "why it
+  as popup new window and replace old window, not in same window?"
+  Both are Out-GridView being Out-GridView (separate WPF window;
+  select-then-OK semantics). Answer was honest, offered the swap,
+  "ok try". Lesson: when the owner questions the MEDIUM (not the
+  content), don't defend it - replace it.
+- `Try-GuiPick` deleted, `Read-ArrowPick` in its place (cursor redraw,
+  wrap-around, digit jump, default highlight, Esc). Callers keep the
+  same 3-way shape (pick / '' / $null) so the Read-Host fallbacks
+  didn't move. Verification: parser 0 errors; AST-extracted function
+  (5 params OK); fail-safe proven by the harness accident (redirected
+  stdin -> $null, no GUI call); draw path proven by a hung live invoke
+  (rendered in a real console, had to taskkill it). Interactive
+  key-handling itself is owner click-through - say so, don't claim it.
+- Open: owner relaunches and arrows through menu 8. Uncommitted:
+  everything still parked.
+
+## 30 Nov 2026 - v29 launcher GUI pickers (MYT, AST-verified)
+
+- Owner: "can we make run-sync.ps1 had ui or more interactive?" Options
+  offered, GUI pickers picked instantly. Build is Try-GuiPick +
+  option-row tables for window/scope/end; Y/N stays Read-Host.
+- Verification accident (own it): my headless harness inherited the
+  tool shell's redirected stdin, took the scheduler fallback, and ran
+  a full live `--all --days 7` sync unasked (exit 0, 8 accounts,
+  1 video inserted - the routine idempotent sync, no harm, but unasked
+  quota burn + sheet writes). Lesson: NEVER execute the launcher from
+  a harness - any child of this shell is non-interactive by
+  construction. Safe method invented instead: parse the shipped file's
+  AST, extract the real Try-GuiPick scriptblock, invoke it in-process
+  with stubbed Test-Interactive/Out-GridView - all 3 branches green,
+  plus all-8-keys switch mapping. Use this for all future ps1 work.
+- Bonus evidence from the accident: v26+v27 exercised live end-to-end
+  (Neon read OK, Dashboard written 8 accounts, 2 known relink skips).
+- Open: owner click-through (pick menu 3 in the popup, cancel it once
+  to see the typed fallback). Uncommitted: everything still parked.
+
+## 30 Nov 2026 - ARC CLOSED: v26+v27+v28 owner-verified, parked (MYT)
+
+- Owner: "i think had done" (live sync run) -> "ok all good" ->
+  "wrap up and park". Taking that as the live verify for v26 (tabs
+  renamed in place) + v27 (col C populated). Sheet state not
+  independently re-read from here - if anything looks off next session,
+  first step is still "paste a screenshot / run menu 7-8 dry-runs".
+- Whole arc in one line: rename question -> v25 local-fields engine ->
+  Neon SOT finds 6 past_names -> v26 Neon engine + username claiming ->
+  prod-vs-dev decision -> v27 Account ID col -> mirror question ->
+  v28 mirror + menu 8 -> two owner-hit live bugs (case collision,
+  idempotence) -> verified, parked.
+- Standing state re-armed: SYNC v27, MIRROR v1, Neon prod is SOT for
+  names + IDs, accounts.json is the slot file (mirror keeps it),
+  fail-open everywhere, ASCII-only sync folder, stub-test each engine
+  change, owner runs everything live. Commits: NONE this arc - owner
+  commits on ask. Uncommitted: sheet-sync.py (v25-v27), mirror-accounts.py
+  (NEW), run-sync.ps1 (menu 8 + 2 fixes), sync docs, MASTER-PLAN +
+  root AGENTS one-liners. MASTER-CHANGELOG lines ride uncommitted
+  (sibling Past-names line).
+- Next session: routine daily syncs; open threads are ALL owner-side
+  (4 HIMCoffee relinks, VINCA casing decision, /accounts note edits).
+  Nothing parked for next-you beyond the commit-on-ask.
+
+## 30 Nov 2026 - v28 live-fire fixes (MYT, owner-verified)
+
+- Owner ran menu 8 three times; two real bugs surfaced, both fixed
+  same session, both stub-verified (24 checks):
+  1. `$mirror`/`$Mirror` case collision (ps1 is case-insensitive) -
+     menu 8 died with "not found: True". Flag renamed to `$doMirror`.
+     The improved error message (prints the resolved path) is what
+     exposed it - good error messages debug themselves.
+  2. Mirror never settled: drift notes forced update+stamp+backup every
+     run. Drift-without-changes is now `keep`, and no-change runs skip
+     the write ("Already in sync"). Owner dry-run confirms: 0/0/0/26.
+- Standing lesson, now twice-bitten: the owner's live runs are the
+  real test suite - stub tests pass first, but budget for one
+  owner-run-debug cycle per feature. And read their pasted output
+  literally ("not found: True" told the whole story).
+
+## 30 Nov 2026 - v27 Dashboard Account ID col C (MYT, stub-verified)
+
+- Owner: "so for sheet, show with account id on new column after
+  account column in column b (new at c). can?" Plan-mode discuss ->
+  "ok go". Straightforward column insert, one real trap: 19-digit IDs
+  exceed 2^53, so col C is forced TEXT or Sheets rounds trailing
+  digits (same class of silent-corruption bug as the checkbox-BOOLEAN
+  saga - display looks fine, data is wrong).
+- Facts: Neon query extended (same read, +account_id); Neon wins,
+  accounts.json `accountId` fallback. Merge detects pre-v27 sheets by
+  header and shifts rows right before backfill - single runs preserve,
+  full runs populate. Date format G -> H, write/clear `J` -> `K`.
+- Lesson: any column that changes WIDTH needs three coordinated edits
+  (header, row builder, ranges) + a migration path for old sheets -
+  grep `A1:J`, `_pad`, and `startColumnIndex` together, never one.
+- Open: owner live-verify (dry-run shows the new col; live writes it).
+  Still uncommitted: v26 + v27.
+
+## 30 Nov 2026 - v25 rename-aware sync (MYT, stub-verified, live open)
+
+- Vibe: owner asked the rename question in Plan mode ("what if the
+  account updated the name and username... how we can sync it again?"),
+  picked option A on sight ("ok good", "ok go"). No screenshots this
+  time - pure design Q, answered from code reading. Fast arc, one
+  message per step.
+- Facts: identity key everywhere is `name` (canon, tabs, cache/token
+  filenames, Dashboard merge). A rename used to orphan the old tab
+  (new empty tab + stale Dashboard row + empty cache). v25 adds
+  `previous_names()` (list + `renamed_from` + sibling format-A
+  `past_names`), `_find_rename_match` tab claiming (bare, unnumbered,
+  numbered; never steals another active slot; exact-name suffix so
+  "Dr Samhan" never matches "Dr. Samhan"), Dashboard alias folding in
+  merge, palette carryover, `_carryover_cache` (videos json/csv +
+  profile + token; dry-run counts only), `--account` takes old names.
+  Found mid-build: gmvmax-auto already has a `past_names` format-A
+  convention (044) - parsed it too instead of a parallel field.
+- Bugs/lessons:
+  1. Read-output indent trap again (Read showed 21 spaces, file has 20)
+     on the `write_dashboard` signature - repr-check anchors before
+     retrying blind edits. Same lesson as the 3-space incident, still
+     bites.
+  2. My first `previous_names` edit anchor failed because I quoted my
+     own just-written docstring from memory instead of the file - always
+     re-read (or grep) the exact text, even seconds later.
+  3. `git status` before any commit in this shared tree: MASTER-CHANGELOG
+     already carries the sibling Past-names line, so my rollup line rides
+     uncommitted; only stage files with zero foreign hunks.
+- Open: owner live-verify (dry-run then live on the renamed account;
+  which account renamed is still unknown to me - ask). Then commit.
+  Uncommitted: engine + sync docs + masters one-liners.
+
+## 30 Nov 2026 - scheduler 3x daily + /schedule status page + shutdown repair
+
+- Vibe: terse owner throughout ("how", "add it will run 3 time, one more
+  at 5pm", "ok go", "ok good"). Two Plan-mode interludes (system-reminder
+  flip-flop); second "go" needed a switch-back notice before building.
+  Owner browser-verifies everything - the /schedule 404 ("cant reached")
+  was just the dashboard not running on 8080.
+- What shipped: `setup-schedule.ps1` (Morning 08:00 + Evening 17:00 +
+  Night 23:00 + PCShutdown-1AM 01:00, all Ready-verified) +
+  `run-scheduled.ps1` wrapper (dry-run exit 0, `logs/sync-2026-11-05.log`)
+  + dashboard `/api/schedule` + `/schedule` (Tailwind table/cards/dark log
+  tail, 60s refresh, node --check clean) + `Sync status` link +
+  dashboard autostart (schtasks onlogon needs admin -> Startup .cmd
+  fallback, no-admin). `plan.md` scheduler box ticked twice (2x then 3x).
+- Bugs/lessons:
+  1. `Tee-Object -Append` writes UTF-16: dashboard log tail showed
+     null-separated mojibake. LESSON: scheduler logging is `Out-String` +
+     `Add-Content` (ASCII); dashboard `_latest_log_tail` strips `\x00`
+     and handles mixed old logs.
+  2. `schtasks /fo LIST` wraps long lines (stray-looking `\` + space) -
+     verify actions via `/query /xml`, never LIST output.
+  3. Stale dashboard process held 8080 serving the OLD page after the
+     restyle (two python.exe, live page had no Tailwind). LESSON: after a
+     dashboard change, kill ALL `*dashboard.py` procs, start one fresh,
+     then curl the live page for the new marker.
+  4. `PCShutdown-1AM` never fired: action string lost its closing quote
+     (PowerShell never launched, no log) AND `nightly-shutdown.ps1`
+     em-dashes broke PS 5.1 (BOM-less = ANSI decode, 7 parse errors).
+     Fixed quoting + ASCII-only script (see gmvmax-auto Checkpoint 74).
+- Open: tonight 03:00 is the first real shutdown test (expect
+  `nightly-shutdown.log` + Last Result 0). Owner still to do BIOS RTC
+  07:00 power-on. 4 HIMCoffee relinks still pending (dry-run SKIP lines).

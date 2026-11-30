@@ -11,13 +11,13 @@
   },
   {
     "name": "Dr Samhan",
-    "username": "affiliatedrsamhan1",
+    "username": "tarixbydrsamhan1",
     "accountId": "7506439305527771143",
-    "note": "no orders yet / own: ijat",
+    "note": "own: qibah",
     "active": true,
     "live": true,
     "topAffiliate": false,
-    "updatedAt": "2026-10-20T12:39:04"
+    "updatedAt": "2026-11-30T12:09:04"
   },
   {
     "name": "HIMCoffee",
@@ -160,16 +160,6 @@
     "updatedAt": "2026-10-20T14:44:21"
   },
   {
-    "name": "vinca.lover",
-    "username": "vinca.lover",
-    "accountId": "7368628935708443669",
-    "note": "",
-    "active": true,
-    "live": false,
-    "topAffiliate": true,
-    "updatedAt": "2026-10-11T12:47:28"
-  },
-  {
     "name": "Abang Hakim",
     "username": "boss_akim",
     "accountId": "",
@@ -198,6 +188,16 @@
     "live": true,
     "topAffiliate": true,
     "updatedAt": "2026-10-20T14:44:21"
+  },
+  {
+    "name": "vinca.lover",
+    "username": "vinca.lover",
+    "accountId": "7368628935708443669",
+    "note": "",
+    "active": true,
+    "live": false,
+    "topAffiliate": true,
+    "updatedAt": "2026-11-30T12:09:25"
   },
   {
     "name": "Affiliate Dr Samhan",

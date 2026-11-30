@@ -8,13 +8,22 @@ into 1 spreadsheet by Video ID:
     Comments, Shares, Links + 4 delta cols). ID matches refresh D-O + deltas;
     new IDs insert at row 2, newest first.
 Sheet 1 ("Dashboard") gets a numbered per-account totals table each run
-(No in col A, Account jump-links in col B). Account tabs are titled
+(No in col A, Account jump-links in col B, Account ID text in col C).
+Account tabs are titled
 "N. @username / Account Name" and kept left-to-right in Dashboard order
-(accounts.json picked order).
+(accounts.json picked order). Renamed accounts keep their slot:
+the /accounts Past names column in Neon prod is the single source of
+truth (local `previous_names` / `renamed_from` / `past_names` fields
+still work as fallback); the next run renames the old tab in place
+(gid kept, ticks/notes/formula survive), relabels the Dashboard row,
+and carries over local cache/token files. Username-only renames need
+no accounts.json change at all.
 
 Run (manual, from the marketer repo root):
-  uv --directory ../tools/spreadsheet-mcp run python ^
-    tiktok-account/sync/sheet-sync.py --all --days 7
+  uv --directory ../tools/spreadsheet-mcp run --with psycopg[binary] ^
+    python tiktok-account/sync/sheet-sync.py --all --days 7
+(psycopg is for the Neon past-names read only; without `--with` the
+run still works on the local accounts.json fields.)
 Windows (pick ONE window per run):
   --days N (default 7) | --today | --yesterday |
   --since YYYY-MM-DD [--until YYYY-MM-DD] | --full
@@ -38,6 +47,7 @@ import datetime
 import importlib.util
 import json
 import os
+import shutil
 import socket
 import ssl
 import sys
@@ -50,7 +60,7 @@ DASHBOARD_PY = os.path.join(PARENT, "dashboard", "dashboard.py")
 SHEET_ID_FILE = os.path.join(HERE, ".sheet_id.json")
 AGE_FORMULA_FILE = os.path.join(HERE, "age_formula.txt")
 MYT = datetime.timezone(datetime.timedelta(hours=8))
-SYNC_VERSION = "v23"
+SYNC_VERSION = "v31"
 
 BASE_HEADER = ["Video ID", "Title", "Posted (MYT)", "Views", "Likes",
                "Comments", "Shares", "Links"]
@@ -116,10 +126,80 @@ def resolve_spreadsheet_id(cli_value):
     return ""
 
 
+def previous_names(a):
+    """Prior `name` values for a renamed account (rename-aware sync).
+
+    Reads three optional accounts.json fields (all empty for
+    never-renamed accounts):
+      `previous_names` list - structured prior names, preferred;
+      `renamed_from` string - single prior name;
+      `past_names` string - sibling format A `old name (@olduser); ...`
+        (same convention as the gmvmax-auto /accounts Past names
+        column); the name part of each item is taken.
+    Lets the engine claim the old tab / Dashboard row / local cache
+    instead of starting a duplicate empty slot.
+    """
+    out = []
+    prev = a.get("previous_names", "")
+    if isinstance(prev, list):
+        out.extend([str(x or "").strip() for x in prev])
+    single = str(a.get("renamed_from", "") or "").strip()
+    if single:
+        out.append(single)
+    past = str(a.get("past_names", "") or "")
+    for item in past.split(";"):
+        item = item.strip()
+        if not item:
+            continue
+        if item.endswith(")") and "(@" in item:  # format A tail
+            item = item[:item.rfind("(@")].strip()
+        if item:
+            out.append(item)
+    seen = set()
+    uniq = []
+    for x in out:
+        if x and x not in seen:
+            seen.add(x)
+            uniq.append(x)
+    return uniq
+
+
+def previous_usernames(a):
+    """Old `@username` values parsed from a `past_names` format-A string.
+
+    Takes the `(@olduser)` tail of each `old name (@olduser); ...` item
+    plus any bare `@user` token in non-conforming items (e.g. a note
+    prefix like `(acc biru) Name @user`). Extra match keys so
+    username-only renames claim their old tab by `@olduser /` prefix.
+    """
+    users = []
+    past = str(a.get("past_names", "") or "")
+    for item in past.split(";"):
+        item = item.strip()
+        if not item:
+            continue
+        if item.endswith(")") and "(@" in item:  # format A tail
+            tail = item[item.rfind("(@") + 2:-1].strip()
+            if tail:
+                users.append(tail)
+            continue
+        for tok in item.split():
+            if tok.startswith("@") and len(tok) > 1:
+                users.append(tok[1:].strip(".,;"))
+    seen = set()
+    uniq = []
+    for x in users:
+        if x and x not in seen:
+            seen.add(x)
+            uniq.append(x)
+    return uniq
+
+
 def pick_accounts(dash, only):
     accs = [a for a in dash.load_accounts() if a.get("active")]
     if only:
-        accs = [a for a in accs if a.get("name", "") == only]
+        accs = [a for a in accs
+                if a.get("name", "") == only or only in previous_names(a)]
         if not accs:
             raise SystemExit("Unknown/inactive account: " + only)
         return accs
@@ -208,8 +288,118 @@ ACCOUNT_COLORS = {
 DEFAULT_TAB_COLOR = {"red": 0.0, "green": 0.59, "blue": 0.53}
 
 
-def ensure_sheets(svc, sid, tabs):
+def _find_rename_match(have, stripped, old_names, protected):
+    """Find an orphaned pre-rename tab to claim for a renamed account.
+
+    `have`: {tab title: sheetId}; `stripped`: {stripped title: tab title};
+    `old_names`: prior `name` AND `@username` values; `protected`:
+    stripped bases owned by other active accounts (never steal those).
+    Matches a bare-name tab first, then any titled tab whose stripped
+    base ends with "/ <old name>" (any number, any old username) or
+    starts with "@<old username> /" (username-only rename). Returns
+    the `have` key to rename, or None.
+    """
+    for old in old_names:
+        if not old:
+            continue
+        if old in have and _strip_num(old) not in protected:
+            return old
+        suffix = "/ " + old
+        prefix = "@" + old + " /"
+        for base, title in stripped.items():
+            if base in protected:
+                continue
+            if base == old or base.endswith(suffix) \
+                    or base.startswith(prefix):
+                return title
+    return None
+
+
+def _carryover_cache(dash, name, old_names, dry):
+    """Copy pre-rename local cache/token files to the new slot name.
+
+    dashboard/ + sync/ key local files by account `name`, so a rename
+    starts with empty history + no token. Live runs copy old -> new
+    when the new file is missing (videos json/csv, profile, token);
+    dry runs only count. Returns files copied (or that would copy).
+    """
+    pairs = []
+    for old in old_names:
+        if not old:
+            continue
+        try:
+            srcs = list(dash.cache_paths(old)) + [dash.token_file(old)]
+            dsts = list(dash.cache_paths(name)) + [dash.token_file(name)]
+        except Exception:  # noqa: BLE001 - carryover never blocks
+            continue
+        for src, dst in zip(srcs, dsts):
+            if os.path.exists(src) and not os.path.exists(dst) \
+                    and dst not in [d for _, d in pairs]:
+                pairs.append((src, dst))
+    if dry:
+        return len(pairs)
+    n = 0
+    for src, dst in pairs:
+        try:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(src, dst)
+            n += 1
+        except OSError:
+            pass
+    return n
+
+
+def load_neon_account_meta(url=""):
+    """{account name: {"past_names": str, "account_id": str}}, fail-open.
+
+    Neon prod is the single source of truth for renames (/accounts Past
+    names -> creative.accounts.past_names) and TikTok account IDs
+    (creative.accounts.account_id). URL resolves NEON_URL_PROD env first,
+    then the sibling gmvmax-auto local secrets file (same repo, same
+    machine). Returns None on ANY failure (no driver, no URL, no route,
+    bad SQL) so the run continues on the accounts.json local fields
+    only. Never logs secret values. Rows without past names are omitted
+    from "past_names" but still contribute their account_id.
+    """
+    try:
+        import psycopg
+    except ImportError:
+        return None
+    if not url:
+        url = os.environ.get("NEON_URL_PROD", "").strip()
+    if not url:
+        cand = os.path.join(os.path.dirname(PARENT), "gmvmax-auto",
+                            ".local_secrets.json")
+        try:
+            with open(cand, encoding="utf-8-sig") as f:
+                url = str(json.load(f).get("NEON_URL_PROD", "")
+                          or "").strip()
+        except (OSError, ValueError):
+            return None
+    if not url:
+        return None
+    try:
+        con = psycopg.connect(url, connect_timeout=10)
+        rows = con.execute("SELECT creative.accounts.name, "
+                           "creative.accounts.past_names, "
+                           "creative.accounts.account_id "
+                           "FROM creative.accounts").fetchall()
+        con.close()
+    except Exception:  # noqa: BLE001 - Neon never blocks a sync
+        return None
+    out = {}
+    for n, p, i in rows:
+        n = str(n or "").strip()
+        if not n:
+            continue
+        out[n] = {"past_names": str(p or ""),
+                  "account_id": str(i or "").strip()}
+    return out
+
+
+def ensure_sheets(svc, sid, tabs, renames=None):
     """tabs: {account name: tab title}. Renames old bare-name tabs once."""
+    renames = renames or {}
     meta = X(svc.spreadsheets().get(
         spreadsheetId=sid, fields="sheets.properties(title,sheetId)"))
     have = {s["properties"]["title"]: s["properties"]["sheetId"]
@@ -228,6 +418,7 @@ def ensure_sheets(svc, sid, tabs):
         if "Dashboard" not in have:
             reqs.append({"addSheet": {"properties": {"title": "Dashboard"}}})
     stripped = {_strip_num(t): t for t in have}
+    new_bases = set(_strip_num(t) for t in tabs.values())
     for name, title in tabs.items():
         if title in have:
             continue
@@ -239,6 +430,11 @@ def ensure_sheets(svc, sid, tabs):
             old = stripped[base]  # differently-numbered tab, renumber
         elif name in have:
             old = name  # pre-rename bare-name tab
+        if old is None:
+            # Renamed account: claim the orphaned pre-rename tab so
+            # Run/Note ticks + age formula survive (gid kept, no dup).
+            old = _find_rename_match(have, stripped,
+                                     renames.get(name, []), new_bases)
         if old is not None:
             reqs.append({"updateSheetProperties": {
                 "properties": {"sheetId": have[old], "title": title},
@@ -260,7 +456,16 @@ def ensure_sheets(svc, sid, tabs):
         if title == "Dashboard":
             color = DASHBOARD_COLOR
         elif title in title_of:
-            color = ACCOUNT_COLORS.get(title_of[title], DEFAULT_TAB_COLOR)
+            name = title_of[title]
+            color = ACCOUNT_COLORS.get(name, None)
+            if color is None:
+                # Renamed account keeps its old palette slot.
+                for old in (renames or {}).get(name, []):
+                    if old in ACCOUNT_COLORS:
+                        color = ACCOUNT_COLORS[old]
+                        break
+            if color is None:
+                color = DEFAULT_TAB_COLOR
         else:
             color = None
         props = {"sheetId": shid,
@@ -601,6 +806,11 @@ def _pad10(row):
     return (list(row) + [""] * 10)[:10]
 
 
+def _pad11(row):
+    """Pad any row to exactly 11 Dashboard cols (footer-safe)."""
+    return (list(row) + [""] * 11)[:11]
+
+
 def _get_yesterday_run_stats(svc, sid, tabs, yesterday_ts, today_ts):
     """
     Batch-read all account tabs (col A=Run, col F=Posted MYT).
@@ -656,7 +866,7 @@ def _dash_label(cell):
 
 
 def _is_dashboard_footer(a):
-    """True for the Updated/timestamp footer rows (even with stale C-J)."""
+    """True for the Updated/timestamp footer rows (even with stale C-K)."""
     s = str(a or "").strip()
     if s == "Updated (MYT)":
         return True
@@ -682,14 +892,14 @@ def _summary_row(s, gids, n):
     gid = gids.get(label)
     cell = ('=HYPERLINK("#gid=%d","%s")' % (gid, label.replace('"', '""'))
             if gid is not None else label)
-    return [n, cell, s["followers"], s["videos_7d"],
-            s["views_7d"], s["views_d_7d"], s["last_post"],
-            s.get("yesterday_videos", 0), s.get("yesterday_ticked", 0),
-            s.get("total_ticked", 0)]
+    return [n, cell, s.get("account_id", ""), s["followers"],
+            s["videos_7d"], s["views_7d"], s["views_d_7d"],
+            s["last_post"], s.get("yesterday_videos", 0),
+            s.get("yesterday_ticked", 0), s.get("total_ticked", 0)]
 
 
 def _read_dashboard_grid(svc, sid):
-    """Dashboard values A1:J100 with default (formatted) render.
+    """Dashboard values A1:K100 with default (formatted) render.
 
     Dates come back as displayed strings, so footer detection works.
     Col B hyperlinks come back as plain labels - pair with
@@ -697,7 +907,7 @@ def _read_dashboard_grid(svc, sid):
     """
     try:
         resp = X(svc.spreadsheets().values().get(
-            spreadsheetId=sid, range="Dashboard!A1:J100"))
+            spreadsheetId=sid, range="Dashboard!A1:K100"))
     except Exception as e:  # noqa: BLE001 - missing tab reads as empty
         blob = str(getattr(e, "content", "")) + str(e)
         if "Unable to parse range" in blob:
@@ -748,29 +958,50 @@ def load_age_formula():
     return formula
 
 
+def _read_values(svc, sid, rng, opt):
+    """Values read that returns None (not []) for a missing tab."""
+    try:
+        return X(svc.spreadsheets().values().get(
+            spreadsheetId=sid, range=rng,
+            valueRenderOption=opt)).get("values", [])
+    except Exception as e:  # noqa: BLE001 - missing tab reads as skip
+        blob = str(getattr(e, "content", "")) + str(e)
+        if "Unable to parse range" in blob:
+            return None
+        raise
+
+
 def seed_age(svc, sid, title, formula, dry):
     """Clear col C below the header and (re)write the formula into C2.
 
     Returns (would_write, strays) - or None when the tab is missing.
+    C2 is compared with a FORMULA-render read, which sees through the
+    array's own expansion: computed ages in C3+ are its output, not
+    strays (comparing display values re-clears thousands of cells on
+    every run). A C2 holding the canonical formula whose display
+    renders an error (#REF! from a blocker) still counts as broken
+    and gets the clear-first rewrite.
     Live runs clear col C first (stray values block ARRAYFORMULA with
     #REF!) then write C2 as USER_ENTERED so it evaluates. The clear uses
     a fixed C2:C10000 bound, never the read extent: trailing formula-blank
     cells are omitted from reads but still block expansion. Cols A-B and
     the system block are never touched.
     """
-    try:
-        cur = X(svc.spreadsheets().values().get(
-            spreadsheetId=sid, range="%s!C2:C" % _q(title))).get("values", [])
-    except Exception as e:  # noqa: BLE001 - missing tab reads as skip
-        blob = str(getattr(e, "content", "")) + str(e)
-        if "Unable to parse range" in blob:
-            return None
-        raise
+    cur = _read_values(svc, sid, "%s!C2:C" % _q(title),
+                       "FORMATTED_VALUE")
+    if cur is None:
+        return None
+    frm = _read_values(svc, sid, "%s!C2" % _q(title), "FORMULA")
+    if frm is None:
+        return None
+    norm = lambda s: "".join(str(s).split())
+    fcell = str((frm[0] + [""])[0] if frm else "").strip()
+    if fcell and norm(fcell) == norm(formula):
+        shown = str((cur[0] + [""])[0] if cur else "").strip()
+        if not shown.startswith("#"):
+            return (False, 0)
     flat = [(r + [""])[0] for r in cur]
-    have = bool(flat) and str(flat[0]).strip() == formula.strip()
     strays = sum(1 for v in flat[1:] if str(v).strip() != "")
-    if have and strays == 0:
-        return (False, 0)
     if not dry:
         # Fixed generous bound, not the read extent: trailing
         # formula-blank cells are omitted from reads but still block
@@ -787,29 +1018,54 @@ def seed_age(svc, sid, title, formula, dry):
 
 
 def write_dashboard(svc, sid, dash, summaries, gids, dry, merge=False,
-                    order=None):
-    header = ["No", "Account", "Followers", "Videos 7d", "Views 7d",
-              "ViewsD 7d", "Last post MYT", "Yesterday Videos",
-              "Yesterday Ticked", "Total Ticked"]
+                    order=None, renames=None, ids=None):
+    header = ["No", "Account", "Account ID", "Followers", "Videos 7d",
+              "Views 7d", "ViewsD 7d", "Last post MYT",
+              "Yesterday Videos", "Yesterday Ticked", "Total Ticked"]
     fresh = {}
     for i, s in enumerate(summaries, 1):
         fresh[_strip_num(s["sheet"])] = _summary_row(s, gids, i)
+    # Rename alias: old Dashboard label base -> current canonical base,
+    # so a renamed account's existing row is reused + relabeled instead
+    # of surviving as a stale duplicate. Matched by "/ <old name>"
+    # suffix (any old number/username) or "@<old username> /" prefix
+    # (username-only rename), same rules as tab claiming.
+    alias = {}
+    alias_pfx = {}
+    for _new, _olds in (renames or {}).items():
+        _nb = None
+        for _s in summaries:
+            if _s.get("account", "") == _new:
+                _nb = _strip_num(_s["sheet"])
+                break
+        if _nb is None:
+            continue
+        for _o in _olds:
+            if _o:
+                alias["/ " + _o] = _nb
+                alias_pfx["@" + _o + " /"] = _nb
     if merge:
         # Single-account run: keep every other account row in place but
         # emit all rows in canonical (accounts.json picked) order, then
         # renumber col A top-to-bottom. Match on the number-stripped
         # col-B label so renumbers and the legacy unnumbered layout both
         # heal. Footer-like rows (including the corrupted Updated/timestamp
-        # rows with stale C-J left by the old short rewrite, and bare
+        # rows with stale C-K left by the old short rewrite, and bare
         # date-serial rows) are dropped and rebuilt below. Col B comes
         # from the FORMULA read (keeps =HYPERLINK); other cols from the
         # formatted read (keeps dates).
         order = order or [s["sheet"] for s in summaries]
         order_bases = [_strip_num(t) for t in order]
+        ids = ids or {}
         have, unknowns, seen = {}, [], set()
         formulas = _read_dashboard_col_b(svc, sid)
-        for i, r in enumerate(_read_dashboard_grid(svc, sid)[1:]):
-            pad = _pad10(r)
+        grid = _read_dashboard_grid(svc, sid)
+        # Pre-v27 sheets have 10 cols (no Account ID): detect via the
+        # header and shift old rows right (ID slot blank, backfilled
+        # below) so Followers never lands in col C.
+        _new_fmt = len(grid) > 0 and "Account ID" in (grid[0] if grid else [])
+        for i, r in enumerate(grid[1:]):
+            pad = _pad11(r if _new_fmt else (r[:2] + [""] + r[2:]))
             fb = (formulas[i + 1] + [""])[0] \
                 if i + 1 < len(formulas) else ""
             if str(fb or "").strip():
@@ -830,7 +1086,22 @@ def write_dashboard(svc, sid, dash, summaries, gids, dry, merge=False,
                 if base not in have:
                     have[base] = pad
             else:
-                unknowns.append(pad)
+                # Renamed account: fold the pre-rename Dashboard row
+                # into its new slot (reused + relabeled below, gid kept).
+                _hit = None
+                for _sfx, _nb in alias.items():
+                    if base.endswith(_sfx) and _nb not in have:
+                        _hit = _nb
+                        break
+                if _hit is None:
+                    for _pfx, _nb in alias_pfx.items():
+                        if base.startswith(_pfx) and _nb not in have:
+                            _hit = _nb
+                            break
+                if _hit is not None:
+                    have[_hit] = pad
+                else:
+                    unknowns.append(pad)
         acc_rows = []
         for title in order:
             base = _strip_num(title)
@@ -847,37 +1118,49 @@ def write_dashboard(svc, sid, dash, summaries, gids, dry, merge=False,
                         row[1] = new_link
                 else:
                     row[1] = _link_cell(title, gids, svc, sid, dry)
+                # Backfill col C from the canonical ID map (pre-v27 and
+                # rename-folded rows arrive with a blank ID slot).
+                _nid = ids.get(_strip_num(title), "")
+                if _nid:
+                    row[2] = _nid
                 acc_rows.append(row)
         acc_rows += unknowns
         for i, row in enumerate(acc_rows, 1):
             row[0] = i
     else:
         acc_rows = [fresh[_strip_num(s["sheet"])] for s in summaries]
-    rows = [header] + acc_rows + [_pad10([]), _pad10(["", "Updated (MYT)"]),
-            _pad10(["", datetime.datetime.now(MYT).strftime(
+    rows = [header] + acc_rows + [_pad11([]), _pad11(["", "Updated (MYT)"]),
+            _pad11(["", datetime.datetime.now(MYT).strftime(
                 "%Y-%m-%d %H:%M:%S")]),
-            _pad10(["", "sheet-sync " + SYNC_VERSION])]
+            _pad11(["", "sheet-sync " + SYNC_VERSION])]
     n_acc = len(acc_rows)
     if not dry:
         X(svc.spreadsheets().values().update(
-            spreadsheetId=sid, range="Dashboard!A1:J%d" % len(rows),
+            spreadsheetId=sid, range="Dashboard!A1:K%d" % len(rows),
             valueInputOption="USER_ENTERED", body={"values": rows}))
         # Leftover clear: a shorter rewrite (e.g. old 1-row bug, removed
         # account) must not leave stale rows below the new footer.
         if len(rows) < 100:
             X(svc.spreadsheets().values().clear(
                 spreadsheetId=sid,
-                range="Dashboard!A%d:J100" % (len(rows) + 1), body={}))
+                range="Dashboard!A%d:K100" % (len(rows) + 1), body={}))
         dash_id = sheet_id_of(svc, sid, "Dashboard")
         fmt = {"numberFormat": {"type": "DATE_TIME",
                                 "pattern": "yyyy-mm-dd hh:mm:ss"}}
+        txt = {"numberFormat": {"type": "TEXT"}}
         X(svc.spreadsheets().batchUpdate(spreadsheetId=sid, body={
             "requests": [
                 {"repeatCell": {
                     "range": {"sheetId": dash_id, "startRowIndex": 1,
                               "endRowIndex": 1 + n_acc,
-                              "startColumnIndex": 6, "endColumnIndex": 7},
+                              "startColumnIndex": 7, "endColumnIndex": 8},
                     "cell": {"userEnteredFormat": fmt},
+                    "fields": "userEnteredFormat.numberFormat"}},
+                {"repeatCell": {
+                    "range": {"sheetId": dash_id, "startRowIndex": 1,
+                              "endRowIndex": 1 + n_acc,
+                              "startColumnIndex": 2, "endColumnIndex": 3},
+                    "cell": {"userEnteredFormat": txt},
                     "fields": "userEnteredFormat.numberFormat"}},
                 {"repeatCell": {
                     "range": {"sheetId": dash_id,
@@ -889,7 +1172,8 @@ def write_dashboard(svc, sid, dash, summaries, gids, dry, merge=False,
     return rows
 
 
-def summarize(dash, name, title, videos, since_ts, yesterday_stats=None):
+def summarize(dash, name, title, videos, since_ts, yesterday_stats=None,
+              account_id=""):
     prof = {}
     _jp, _cp, pp = dash.cache_paths(name)
     if os.path.exists(pp):
@@ -901,6 +1185,7 @@ def summarize(dash, name, title, videos, since_ts, yesterday_stats=None):
     myts = [m for m in myts if m]
     y_vids, y_ticked, total_ticked = yesterday_stats.get(title, (0, 0, 0)) if yesterday_stats else (0, 0, 0)
     return {"account": name,
+            "account_id": account_id,
             "followers": prof.get("follower_count", ""),
             "videos_7d": len(win),
             "views_7d": sum(int(v.get("view_count") or 0) for v in win),
@@ -996,16 +1281,65 @@ def main():
     for i, a in enumerate(all_active, 1):
         canon[a.get("name", "")] = tab_title(a.get("name", ""),
                                              a.get("username", ""), i)
+    # Rename map: new name -> [prior names]. From the optional
+    # `previous_names` / `renamed_from` fields on each accounts.json
+    # entry. Lets tab claiming, Dashboard merge, and local cache
+    # carryover treat the old slot as the same account.
+    renames = {}
+    for a in all_active:
+        _olds = previous_names(a) + previous_usernames(a)
+        if _olds:
+            renames[a.get("name", "")] = _olds
+    # Neon is the single source of truth for renames (/accounts Past
+    # names) and account IDs. Union its parsed idents over the local
+    # fields; a failed read prints one line and the run continues
+    # local-only.
+    neon_meta = load_neon_account_meta()
+    if neon_meta is None:
+        print("Neon account meta unreadable - local accounts.json "
+              "fields only.")
+        neon_meta = {}
+    else:
+        _nh = sum(1 for _v in neon_meta.values()
+                  if _v.get("past_names", "").strip())
+        if _nh:
+            print("Neon past-names: %d account(s) with history." % _nh)
+        for a in all_active:
+            _name = a.get("name", "")
+            _raw = (neon_meta.get(_name) or {}).get("past_names", "")
+            if not _raw:
+                continue
+            _fake = {"past_names": _raw}
+            _olds = previous_names(_fake) + previous_usernames(_fake)
+            if not _olds:
+                continue
+            _merged = list(renames.get(_name, []))
+            _seen = set(_merged)
+            for _x in _olds:
+                if _x not in _seen:
+                    _seen.add(_x)
+                    _merged.append(_x)
+            renames[_name] = _merged
     tabs = {a.get("name", ""): canon.get(
         a.get("name", ""), tab_title(a.get("name", ""),
                                      a.get("username", "")))
         for a in picked}
     full_order = [canon[a.get("name", "")] for a in all_active]
+    # Account IDs: Neon first, accounts.json accountId fallback.
+    acct_ids = {}
+    for a in all_active:
+        _name = a.get("name", "")
+        _nid = ((neon_meta.get(_name) or {}).get("account_id", "")
+                or "").strip()
+        acct_ids[_name] = _nid or str(a.get("accountId", "")
+                                      or "").strip()
+    id_by_base = {_strip_num(t): acct_ids.get(n, "")
+                  for n, t in canon.items()}
     names = list(tabs)
     if not args.account and not args.all:
         raise SystemExit("Pass --all or --account NAME")
     if not args.dry_run:
-        have = ensure_sheets(svc, sid, canon)
+        have = ensure_sheets(svc, sid, canon, renames)
         _sheet_ids_cache[sid] = dict(have)
     if args.seed_age:
         # Formula seeding: no TikTok pull, no Dashboard write. Clears
@@ -1048,9 +1382,17 @@ def main():
         # Ticks-only refresh: no TikTok pulls, no tab writes. Summaries
         # come from local cache; cols H-J come from the account tabs.
         for name in names:
+            if renames.get(name):
+                _n = _carryover_cache(dash, name, renames[name],
+                                      args.dry_run)
+                if _n:
+                    print("%s%s: carried over %d local file(s) "
+                          "from pre-rename slot."
+                          % ("DRY " if args.dry_run else "", name, _n))
             videos = dash.maybe_migrate_cache(name) or []
             summaries.append(summarize(dash, name, tabs[name], videos,
-                                       dash_since))
+                                       dash_since,
+                                       account_id=acct_ids.get(name, "")))
         try:
             yesterday_stats = _get_yesterday_run_stats(
                 svc, sid, tabs, yesterday_ts, today_ts)
@@ -1071,13 +1413,20 @@ def main():
         merge = bool(args.account)
         rows = write_dashboard(svc, sid, dash, summaries, gids,
                                args.dry_run, merge=merge,
-                               order=full_order)
+                               order=full_order, renames=renames,
+                               ids=id_by_base)
         n_dash = len(rows) - 5  # header + blank + Updated + timestamp + version
         print(("DRY " if args.dry_run else "")
               + "Dashboard ticks refreshed (%d account%s)."
               % (n_dash, "" if n_dash == 1 else "s"))
         return
     for name in names:
+        if renames.get(name):
+            _n = _carryover_cache(dash, name, renames[name], args.dry_run)
+            if _n:
+                print("%s%s: carried over %d local file(s) "
+                      "from pre-rename slot."
+                      % ("DRY " if args.dry_run else "", name, _n))
         try:
             access = dash.ensure_access(name)
         except dash.RelinkNeeded as e:
@@ -1106,7 +1455,8 @@ def main():
             tag, name, win, info.get("fetched", 0), len(fresh), upd, ins,
             " ".join(notes)))
         results.append((name, len(fresh), upd, ins))
-        summaries.append(summarize(dash, name, tabs[name], merged, dash_since))
+        summaries.append(summarize(dash, name, tabs[name], merged, dash_since,
+                                   account_id=acct_ids.get(name, "")))
     # Fetch yesterday's Run checkbox stats from account tabs (after sync,
     # so the tabs have the latest data including any new videos from yesterday).
     yesterday_stats = _get_yesterday_run_stats(svc, sid, tabs, yesterday_ts, today_ts)
@@ -1120,7 +1470,8 @@ def main():
             if not args.dry_run}
     merge = bool(args.account)
     rows = write_dashboard(svc, sid, dash, summaries, gids, args.dry_run,
-                           merge=merge, order=full_order)
+                           merge=merge, order=full_order, renames=renames,
+                           ids=id_by_base)
     n_dash = len(rows) - 5  # header + blank + Updated + timestamp + version
     print(("DRY " if args.dry_run else "") + "Dashboard written (%d account%s)."
           % (n_dash, "" if n_dash == 1 else "s"))

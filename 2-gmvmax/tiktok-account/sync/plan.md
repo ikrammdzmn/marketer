@@ -54,3 +54,26 @@
 - [x] v24: launcher menu 7 forwards `--seed-age` (scope + dry-run flow)
 - [x] age formula calendar-day fix (01 Oct, owner-confirmed): `TODAY()`-date
   diff + "yesterday" branch (24h truncation read yesterday as "today")
+- [x] v25 rename-aware base (30 Nov, stub-verified; superseded by v26
+  same arc, never ran live)
+- [x] v26 Neon-sourced renames (30 Nov, stub-verified + owner live run
+  30 Nov): Past names -> old tab claimed in place (name suffix or
+  `@user` prefix), Dashboard row folded, cache carried over;
+  fail-open without psycopg/Neon
+- [x] v27 Dashboard Account ID col C (30 Nov, stub-verified + owner live
+  run 30 Nov): Neon `account_id` (local fallback), TEXT format
+  (19 digits), pre-v27 rows shift + backfill
+- [x] v28 mirror-accounts + menu 8 (30 Nov, stub-verified + owner live
+  write 30 Nov): Neon -> accounts.json one-way (order preserved,
+  never deletes, drift/rename gates); run menu 7 after every
+  /accounts edit, before menu 1-5
+- [ ] v29 launcher arrow-key menus + maint combo (30 Nov, AST-verified,
+  owner click-through open): in-console up/down + Enter (no popup;
+  Esc=back), menu 6 = ticks+age back-to-back, mirror slides to 7;
+  Read-Host fallback when keys unavailable; Y/N confirms unchanged
+- [x] v30 retire-orphans (30 Nov, stub-verified + owner live retire):
+  overlap was 0 everywhere (4,575 rows, 0 ticks/notes), so retire-only:
+  4 orphans renamed OLD - ..., no rows moved; strip verified 17 tabs
+- [ ] v31 seed-age idempotence (30 Nov, stub-verified + live dry-run
+  10/10 already-correct, owner live-verify open): FORMULA-render C2
+  compare + #REF! check ends the phantom "strays cleared" rewrites

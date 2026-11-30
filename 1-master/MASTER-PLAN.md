@@ -113,6 +113,21 @@ load buttons). Pure HTML/CSS/vanilla JS, no build (`app.js?v=54`). Authoritative
   uncommitted.
   01 Oct: sync age formula calendar-day fix (24h truncation made yesterday
   read "today"; simulated + owner-confirmed; uncommitted, no engine change).
+  30 Nov: sync v25 rename-aware (prior `name` in `previous_names` /
+  `renamed_from` / format-A `past_names` -> old tab claimed in place,
+  Dashboard row folded, cache carried over; stub-verified) + v26
+  Neon-sourced (Past names column is single source; `@user` prefix
+  claiming covers username-only renames; fail-open) + v27 Dashboard
+  Account ID col C (Neon `account_id`, TEXT format for 19 digits,
+  pre-v27 rows shift + backfill) + v28 mirror-accounts + menu 7
+  (Neon -> accounts.json one-way, drift / rename gates, hold + warn).
+  30 Nov: full arc owner-verified live, parked uncommitted. v29 launcher
+  arrow-key menus + maint combo (in-console up/down + Enter, no popup;
+  menu 6 = ticks+age back-to-back, mirror -> 7; AST-verified, owner
+  click-through done). v30 retired (overlap 0, ticks 0 - rename only,
+  4x OLD - ..., strip verified). v31 seed-age idempotence
+  (FORMULA-render C2 compare ends phantom rewrites; stub-verified +
+  live 10/10 already-correct).
 - 29 Sep: `tiktok-creative-analysis` v50–v54 (uncommitted): Shop daily trend +
   dashboard-pattern calendar + KPI cards with vs-previous deltas + one-click
   single-day fix + silent `/health` + probe quiet list + loading spinner with
