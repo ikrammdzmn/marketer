@@ -46,7 +46,7 @@ snapshot numbers into this file.
   after **60 days** and must be turned back on.
 - Set: 7-day packages every 7 days; 30-day packages every 15 days.
 - Calendar titles for audience events start with `#audience` (blue style in the marketer-hw calendar, verified deploy 26 Nov 2026).
-- Reminder: Google Calendar **Eymdvz x work** (darkvadez00 account), repeating every 60 days from 26 Nov 2026, 6 occurrences, Asia/Kuala_Lumpur. Created with `calendar-reminders` (global). Calendar ID: `0fd3eb32b1d6271eded66bcec40d4e60bc632a8df7356abfb0c9e5ec0b393e28@group.calendar.google.com`.
+- Reminder: nudge first via `automation`, then ask "Need to add to Eymdvz x work calendar or not?" Google Calendar **Eymdvz x work** (darkvadez00 account) only on yes, repeating every 60 days from 26 Nov 2026, 6 occurrences, Asia/Kuala_Lumpur. Created with `calendar-reminders` (global). Calendar ID: `0fd3eb32b1d6271eded66bcec40d4e60bc632a8df7356abfb0c9e5ec0b393e28@group.calendar.google.com`.
 
 ## Steps
 
