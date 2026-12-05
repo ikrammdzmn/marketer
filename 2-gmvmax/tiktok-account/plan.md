@@ -77,3 +77,40 @@ Status: DASHBOARD READY (local only; link each account once, then select + Refre
   (e.g. 30/page with Next/Prev) for fast rendering on 2000-video accounts.
 - [x] Link all 10 real accounts end-to-end (one Authorize each, 23 Sep sandbox)
 - [ ] 10 real accounts end-to-end: authorize → all pages → CSVs with post times
+- [x] Beg kuning probe (01 Dec, dashboard-first, Dr. Samhan only):
+  `dashboard/shop_beg_probe.py` (stdlib, read-only) pulls Shop Analytics
+  `shop_videos/performance` per day (Neon token row first, local fallback),
+  filters one username, writes `dashboard/beg_cache/<user>.json`
+  (gitignored); dashboard `/api/beg?account=` serves it + `Beg` column
+  (Yes + product names / — / blank when no probe) + header pill
+  (141/141 with beg, 24-30 Nov 2026). Display API has no product
+  field - Shop API is the only source.
+- [x] Beg short labels (01 Dec, dashboard display layer only, cache keeps
+  full names): brand-keyword map (HERCOFFEE/HIMCOCO/HIM COFFEE,
+  case-insensitive) -> `HIMCoffee` / `HIMCoco Max` / `HERCoffee`,
+  2+ brands -> `KOMBO`, unknown -> trimmed full name; full names in
+  hover tooltip + pill shows KOMBO count; CSV export gains `beg` col.
+- [x] Per-product pills (05 Dec): one pill per attached bag -
+  `[HIMCoffee] [HAPPY HOUR]` for the 2-bag video, single `[KOMBO]`
+  only for true kombo-pack products. Probe stores `{id, name}` per
+  product + exact catalog labels from live Neon
+  (non-archived `creative.catalog_products`; `SKU HAPPY HOUR NEW` ->
+  HAPPY HOUR, TARIX resolves with no code change); keyword map is
+  fallback only (legacy string rows still render). Per-pill hover
+  tooltips; CSV joins labels with ` + `.
+- [x] Beg refresh button (02 Dec): `/api/beg-refresh?account=` (last-3d
+  listing sweep, 15 pages/day cap, merge-into-cache) + `Refresh Beg`
+  header button with result line; videos newer than `checked_at` show
+  `pending` instead of blank. Per-video `shop_videos/{id}/...` family is
+  NOT reachable with the Analytics app token (36009009 both sub-paths,
+  listing green on same creds) - targeted fill rides the listing sweep.
+- [x] ALL-accounts sweep (05 Dec): `--username ALL` - one listing pass,
+  one cache per `accounts.json` username (merge, never drop). First run:
+  15/26 accounts covered (1,047 videos, all with beg); 11 inactive or
+  shop-quiet accounts have no Shop rows in a 3-day window.
+- [x] Beg keyword fix + window fix (05 Dec): keyword fallback learns
+  TARIX/HAPPY HOUR (row showed a full-name pill when the Shop row
+  carried no catalog ID); ALL-mode `end` is now inclusive (exclusive
+  end silently dropped the newest day). Re-sweep: 16/26 accounts,
+  3,292 videos; the 2-bag video resolves by catalog ID as
+  `[TARIX] [KOMBO]`.

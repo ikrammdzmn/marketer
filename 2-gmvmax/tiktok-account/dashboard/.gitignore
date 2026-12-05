@@ -1,4 +1,5 @@
 # Local dashboard runtime — never commit these.
 tokens/
 csvs/
+beg_cache/
 __pycache__/

@@ -37,6 +37,7 @@ if not os.path.exists(ACCOUNTS_PATH):
         HERE, "..", "..", "tiktok-creative-analysis", "data", "accounts.json"))
 TOKENS_DIR = os.path.join(HERE, "tokens")
 CSVS_DIR = os.path.join(HERE, "csvs")
+BEG_CACHE_DIR = os.path.join(HERE, "beg_cache")
 SYNC_DIR = os.path.join(PARENT, "sync")
 LOG_DIR = os.path.join(SYNC_DIR, "logs")
 SCHED_TASKS = [
@@ -845,6 +846,126 @@ class H(BaseHTTPRequestHandler):
                 self._json(schedule_status())
             except Exception as e:  # noqa: BLE001
                 self._json({"error": str(e)[:200]}, 500)
+            return
+        if parsed.path == "/api/beg":
+            name = qs.get("account", [""])[0]
+            try:
+                accs = load_accounts()
+            except Exception as e:  # noqa: BLE001
+                self._json({"error": str(e)[:200]}, 500)
+                return
+            username = ""
+            for acc in accs:
+                if acc.get("name", "") == name:
+                    username = str(acc.get("username", "") or "")
+                    break
+            if not username:
+                self._json({"cached": False, "error": "unknown account"}, 404)
+                return
+            safe_user = "".join(c if c.isalnum() or c in "-_" else "_" for c in username.strip().lower())
+            fp = os.path.join(BEG_CACHE_DIR, safe_user + ".json")
+            if not os.path.exists(fp):
+                self._json({"cached": False, "username": username,
+                            "hint": "run shop_beg_probe.py --username " + username})
+                return
+            try:
+                with open(fp, encoding="utf-8") as f:
+                    payload = json.load(f)
+            except (OSError, ValueError) as e:
+                self._json({"cached": False, "username": username,
+                            "error": str(e)[:200]}, 500)
+                return
+            self._json({"cached": True, "username": username,
+                        "range": payload.get("range"),
+                        "checked_at": payload.get("checked_at"),
+                        "videos": payload.get("videos", [])})
+            return
+        if parsed.path == "/api/beg-refresh":
+            name = qs.get("account", [""])[0]
+            try:
+                days = max(1, min(7, int(qs.get("days", ["3"])[0])))
+            except (TypeError, ValueError):
+                days = 3
+            try:
+                per_day = max(5, min(25, int(qs.get("pages", ["15"])[0])))
+            except (TypeError, ValueError):
+                per_day = 15
+            try:
+                accs = load_accounts()
+            except Exception as e:  # noqa: BLE001
+                self._json({"error": str(e)[:200]}, 500)
+                return
+            username = ""
+            for acc in accs:
+                if acc.get("name", "") == name:
+                    username = str(acc.get("username", "") or "")
+                    break
+            if not username:
+                self._json({"ok": False, "error": "unknown account"}, 404)
+                return
+            jp, _cp, _pp = cache_paths(name)
+            if not os.path.exists(jp):
+                self._json({"ok": False, "error": "no TikTok cache yet - press Refresh from TikTok first"})
+                return
+            try:
+                import sys as _sys
+                if HERE not in _sys.path:
+                    _sys.path.insert(0, HERE)
+                import shop_beg_probe as _beg
+            except Exception as e:  # noqa: BLE001
+                self._json({"ok": False, "error": "probe module failed: " + str(e)[:200]}, 500)
+                return
+            try:
+                creds, _src = _beg.resolve_creds()
+            except Exception as e:  # noqa: BLE001
+                self._json({"ok": False, "error": "shop creds: " + str(e)[:200]}, 500)
+                return
+            try:
+                import datetime as _dt
+                today = _dt.datetime.now(tz=MYT).date() if "MYT" in globals() else _dt.date.today()
+                end_iso = today.isoformat()
+                start_iso = (today - _dt.timedelta(days=days)).isoformat()
+                swept, okd, faild, pages, errs = _beg.sweep_days(
+                    username, creds, start_iso, end_iso, pages_per_day=per_day)
+            except Exception as e:  # noqa: BLE001
+                self._json({"ok": False, "error": "sweep failed: " + str(e)[:200]}, 500)
+                return
+            prev = _beg.load_beg_cache(username)
+            by_id = {}
+            if isinstance(prev, dict):
+                for r in prev.get("videos") or []:
+                    if r.get("video_id"):
+                        by_id[r["video_id"]] = r
+            added, updated = 0, 0
+            for vid, r in swept.items():
+                old = by_id.get(vid)
+                if old is None:
+                    by_id[vid] = r
+                    added += 1
+                else:
+                    if r.get("products") and not old.get("products"):
+                        old["products"] = r["products"]
+                        updated += 1
+                    for k in ("caption", "posted", "views", "gmv"):
+                        if r.get(k) is not None:
+                            old[k] = r[k]
+            rows = sorted(by_id.values(), key=lambda r: str(r.get("posted") or ""), reverse=True)
+            rng_s, rng_e = start_iso, end_iso
+            if isinstance(prev, dict) and isinstance(prev.get("range"), dict):
+                if prev["range"].get("start"):
+                    rng_s = min(rng_s, str(prev["range"]["start"]))
+                if prev["range"].get("end"):
+                    rng_e = max(rng_e, str(prev["range"]["end"]))
+            try:
+                _beg.save_beg_cache(username, rng_s, rng_e, rows)
+            except OSError as e:
+                self._json({"ok": False, "error": "cache write: " + str(e)[:200]}, 500)
+                return
+            with_beg = sum(1 for r in rows if r.get("products"))
+            self._json({"ok": True, "username": username, "days": days,
+                        "days_ok": okd, "days_fail": faild, "pages": pages,
+                        "added": added, "updated": updated, "total": len(rows),
+                        "with_beg": with_beg, "errors": errs[:3]})
             return
         if parsed.path == "/schedule":
             page = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">

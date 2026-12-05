@@ -82,6 +82,11 @@ Never compare across pull times (intraday restatement).
 - `GET /analytics/202509/shop_videos/{id}/products/performance` returns
   one row PER PRODUCT (`{products: [{product_impressions,
   product_clicks, ...}]}`) — SUM across the array for video-day imp/clicks.
+  CAUTION (02 Dec 2026 live probe): both `{video_id}` sub-paths
+  (`/performance` and `/products/performance`) answer 36009009 Invalid
+  path with the Analytics-app token while the listing stays green on the
+  same creds — treat the per-video family as unreachable until a green
+  probe says otherwise; targeted fills must ride the listing sweep.
 - Date columns differ by schema: `creative.video_day_organic.date` is DATE,
   `creative.daily_rows.date` is TEXT — never share an uncast `$n` across
   the boundary (`::date` / `::text` per use).

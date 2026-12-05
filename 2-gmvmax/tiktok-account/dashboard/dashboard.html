@@ -56,6 +56,7 @@ body{font-family:'Inter',system-ui,sans-serif}
 <span id="spin" style="display:none" class="text-sm text-gray-500">⏳ loading…</span>
 </div>
 <div id="profile" class="mt-3 text-sm"></div>
+<div id="beg" class="mt-2 text-sm text-gray-600"></div>
 <div class="mt-3 relative">Range:
 <button id="rangeBtn" onclick="toggleCal()" class="px-3 py-1.5 rounded border border-gray-300 text-sm hover:bg-gray-100">All time 📅</button>
 <button id="clearBtn" onclick="clearRange()" style="display:none" class="px-3 py-1.5 rounded border border-gray-300 text-sm hover:bg-gray-100">Clear</button>
@@ -110,7 +111,7 @@ body{font-family:'Inter',system-ui,sans-serif}
 </div>
 <div class="overflow-x-auto"><table id="tbl" style="display:none" class="w-full">
 <thead><tr><th>#</th><th>Title</th><th>Video ID</th><th>Posted (MYT)</th><th>Views</th><th>Likes</th>
-<th>Comments</th><th>Shares</th><th>Links</th></tr></thead>
+<th>Comments</th><th>Shares</th><th>Links</th><th>Beg</th></tr></thead>
 <tbody id="rows"></tbody>
 </table></div>
 </section>
@@ -162,6 +163,36 @@ l.appendChild(b);});
 l.style.display="block";}
 function paintPill(){paintAccBtn();}
 let ALL=[];
+let BEGMAP={};
+let BEGMETA=null;
+let BEGCHECKED=null;
+function begShort(prods){
+const names=(prods||[]).map(function(p){return (p&&typeof p==="object")?(p.name||""):String(p==null?"":p);});
+const t=" | "+names.join(" | ").toUpperCase()+" | ";
+let brands=0;
+if(/HERCOFFEE/.test(t))brands++;
+if(/HIMCOCO/.test(t))brands++;
+if(/HAPPY HOUR/.test(t))brands++;
+if(/TARIX/.test(t))brands++;
+if(/HIM\s?COFFEE/.test(t))brands++;
+if(brands>=2)return"KOMBO";
+if(/HERCOFFEE/.test(t))return"HERCoffee";
+if(/HIMCOCO/.test(t))return"HIMCoco Max";
+if(/HAPPY HOUR/.test(t))return"HAPPY HOUR";
+if(/TARIX/.test(t))return"TARIX";
+if(/HIM\s?COFFEE/.test(t))return"HIMCoffee";
+const f=(names[0]||"").trim();return f.slice(0,40);}
+function begPills(prods){
+const out=[],seen={};
+(prods||[]).forEach(function(p){
+let label="",tip="";
+if(p&&typeof p==="object"){label=p.label||begShort([p.name||""]);tip=p.name||"";}
+else{label=begShort([p]);tip=String(p==null?"":p);}
+if(!label||seen[label])return;seen[label]=1;out.push({label:label,tip:tip});
+});
+return out;}
+function pillHtml(pills){
+return pills.map(function(q){return "<span title='"+esc(q.tip)+"' style='display:inline-block;padding:1px 8px;border-radius:9999px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:600;white-space:nowrap;margin:1px 2px 1px 0'>"+esc(q.label)+"</span>";}).join("");}
 let LASTFETCH=null;
 function fetchedAbs(ts){return new Date(ts*1000).toLocaleString("en-MY",
 {timeZone:"Asia/Kuala_Lumpur",hour12:false});}
@@ -235,7 +266,7 @@ return k>=R.s&&k<=e;}
 let FILTERED=[];
 function applyFilter(){FILTERED=ALL.filter(inFilter);renderRows();}
 const COLS=[["num","#"],["title","Title"],["id","Video ID"],["posted","Posted"],["views","Views"],
-["likes","Likes"],["comments","Comments"],["shares","Shares"],["links","Links"]];
+["likes","Likes"],["comments","Comments"],["shares","Shares"],["links","Links"],["beg","Beg"]];
 function colPrefs(){try{return JSON.parse(localStorage.getItem("dash-cols")||"{}");}catch(e){return{};}}
 function savePrefs(){const p={};COLS.forEach((c,i)=>{
 const b=document.querySelector("#colToggles input[data-col='"+i+"']");if(b)p[c[0]]=b.checked;});
@@ -276,6 +307,13 @@ FILTERED.forEach((x,i)=>{
 const abs=x.create_time?new Date(x.create_time*1000).toLocaleString("en-MY",
 {timeZone:"Asia/Kuala_Lumpur",hour12:false}):"";
 const when=x.create_time?rel(x.create_time):"";
+const prods=BEGMAP[x.id];
+let begHtml="",begTip="",isPills=false;
+if(prods===undefined){
+if(BEGCHECKED&&x.create_time&&x.create_time*1000>BEGCHECKED){begHtml="pending";begTip="Video newer than the last Beg probe — press Refresh Beg.";}
+}
+else if((prods||[]).length){begHtml=pillHtml(begPills(prods));isPills=true;}
+else{begHtml="—";}
 const tr=document.createElement("tr");
 const thumb=x.cover_image_url?"<a href='"+esc(x.cover_image_url)+"' target='_blank' style='flex-shrink:0'>"+
 "<img src='"+esc(x.cover_image_url)+"' loading='lazy' decoding='async' width='40' height='40' "+
@@ -286,13 +324,34 @@ tr.innerHTML="<td>"+(i+1)+"</td><td><div style='display:flex;gap:8px;align-items
 " MYT</div><div class='text-gray-400' style='font-size:11px'>"+esc(when)+"</div></td><td>"+esc(x.view_count)+
 "</td><td>"+esc(x.like_count)+"</td><td>"+esc(x.comment_count)+"</td><td>"+esc(x.share_count)+
 "</td><td><a class='text-blue-600 hover:underline' href='"+esc(x.share_url)+"' target='_blank'>open</a> · "+
-"<a class='text-blue-600 hover:underline' href='"+esc(x.cover_image_url)+"' target='_blank'>cover</a></td>";
+"<a class='text-blue-600 hover:underline' href='"+esc(x.cover_image_url)+"' target='_blank'>cover</a></td><td"+(begTip&&!isPills?" title='"+esc(begTip)+"'":"")+">"+(isPills?begHtml:esc(begHtml))+"</td>";
 tb.appendChild(tr);});applyCols();}
+function paintBeg(){const el=document.getElementById("beg");if(!el)return;
+if(!BEGMETA||!BEGMETA.cached){el.innerHTML="<span class='inline-block px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-xs'>Beg: no probe yet</span> <span class='text-xs text-gray-400'>run shop_beg_probe.py --username &lt;user&gt;</span>";return;}
+const n=(BEGMETA.videos||[]).length;let withBeg=0,kombo=0;Object.keys(BEGMAP).forEach(function(k){
+const pl=begPills(BEGMAP[k]);if(!pl.length)return;withBeg++;
+for(let i=0;i<pl.length;i++){if(pl[i].label==="KOMBO"){kombo++;break;}}});
+el.innerHTML="<span class='inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold'>Beg kuning: "+withBeg+"/"+n+(kombo?" · "+kombo+" KOMBO":"")+"</span> <span class='text-xs text-gray-400'>shop 1 · "+esc(BEGMETA.range?BEGMETA.range.start+".."+BEGMETA.range.end:"")+" · checked "+esc(BEGMETA.checked_at||"")+"</span> <button id='begBtn' onclick='refreshBeg()' class='px-2 py-0.5 rounded border border-gray-300 text-xs hover:bg-gray-100'>↻ Refresh Beg</button> <span id='begMsg' class='text-xs text-gray-500'></span>";}
+async function refreshBeg(){const a=CUR;if(!a)return;
+const b=document.getElementById("begBtn"),m=document.getElementById("begMsg");
+if(b){b.disabled=true;b.textContent="⏳ checking… (up to ~1 min)";}
+if(m)m.textContent="";
+try{const r=await fetch("/api/beg-refresh?account="+encodeURIComponent(a));const d=await r.json();
+if(d.ok){if(m)m.textContent="Done: +"+d.added+" new, "+d.updated+" filled ("+d.pages+" pages).";}
+else if(m)m.textContent="Error: "+(d.error||"unknown");}
+catch(e){if(m)m.textContent="Error: "+String((e&&e.message)||e);}
+await load();}
 async function load(){
 const a=CUR;if(!a)return;
-const[p,v]=await Promise.all([
+const[p,v,b]=await Promise.all([
 fetch("/api/profile?account="+encodeURIComponent(a)).then(r=>r.json()),
-fetch("/api/videos?account="+encodeURIComponent(a)).then(r=>r.json())]);
+fetch("/api/videos?account="+encodeURIComponent(a)).then(r=>r.json()),
+fetch("/api/beg?account="+encodeURIComponent(a)).then(r=>r.json()).catch(function(){return{cached:false};})]);
+BEGMAP={};BEGMETA=b||null;
+BEGCHECKED=(b&&b.checked_at&&!isNaN(Date.parse(b.checked_at)))?Date.parse(b.checked_at):null;
+if(b&&b.cached&&(b.videos||[]).forEach){b.videos.forEach(function(r){
+if(r&&r.video_id)BEGMAP[r.video_id]=r.products||[];});}
+paintBeg();
 let ph="";
 if(p.cached){const u=p.profile;
 ph="<span class='inline-block px-2 py-0.5 rounded-full bg-green-100 text-green-800 text-xs font-semibold'>@"+esc(u.username)+"</span> "+
@@ -389,12 +448,13 @@ return n>0?String(Math.min(n,10000)):"";}
 return s==="all"?"":s;}
 function exp(){const a=CUR;
 const rows=[["#","account","id","title","posted_myt","posted_utc","view_count","like_count",
-"comment_count","share_count","cover_image_url","share_url"]];
+"comment_count","share_count","cover_image_url","share_url","beg"]];
 FILTERED.forEach((x,i)=>{const myt=x.create_time?new Date(x.create_time*1000).toLocaleString("en-MY",
 {timeZone:"Asia/Kuala_Lumpur",hour12:false}):"";
 const utc=x.create_time?new Date(x.create_time*1000).toISOString().slice(0,19).replace("T"," "):"";
+const bp=BEGMAP[x.id];const bshort=begPills(bp).map(function(q){return q.label;}).join(" + ");
 rows.push([i+1,a,x.id,x.title,myt,utc,x.view_count,x.like_count,x.comment_count,
-x.share_count,x.cover_image_url,x.share_url]);});
+x.share_count,x.cover_image_url,x.share_url,bshort]);});
 const blob=new Blob([rows.map(r=>r.map(csvCell).join(",")).join("\n")],{type:"text/csv"});
 const u=URL.createObjectURL(blob);const l=document.createElement("a");
 l.href=u;l.download=a+"_videos_filtered.csv";l.click();URL.revokeObjectURL(u);}

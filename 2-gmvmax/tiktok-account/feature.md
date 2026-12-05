@@ -43,6 +43,16 @@ can use this.
 - **Unlink any time.** Linked accounts show an **Unlink** button that removes
   that account from this laptop. Saved tables stay visible until the next
   Refresh.
+  is run. New videos posted after the last probe show `pending` (hover
+  tells you to press Refresh Beg) instead of a blank cell.
+- **Yellow-bag (beg kuning) check.** The table has a **Beg** column with one
+  pill per attached bag (`[HIMCoffee]`, `[HIMCoco Max]`, `[HERCoffee]`,
+  `[HAPPY HOUR]`, `[KOMBO]` for true kombo-pack products - hover any pill
+  for its full product name). A video holding 2 bags shows 2 pills, never
+  a single misleading `KOMBO`. The header pill shows the total
+  (e.g. `Beg kuning: 141/141 · 8 KOMBO`). 15 accounts covered so far -
+  the rest show `no probe yet` until the sweep sees their videos
+  (inactive or shop-quiet accounts may never appear).
 - **Official and safe.** Uses TikTok's own system with your own logins.
   Only your own accounts appear; nothing is scraped, so no bans. It can only
   *view* — posting, deleting and passwords are impossible from here.
