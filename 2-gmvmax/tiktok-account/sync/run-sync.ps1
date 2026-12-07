@@ -387,12 +387,17 @@ if ($confirmFull) {
 Write-Host ''
 Write-Host "Window: $windowLabel | Scope: $scopeLabel" -ForegroundColor Cyan
 $preview = (Read-Host 'Dry-run preview first? [y/N]').Trim().ToUpper()
-if ($doMirror -and $preview -ne 'Y') {
-  Invoke-Mirror @()
-  $code = $LASTEXITCODE
-} elseif ($maint -and $preview -ne 'Y') {
-  $code = Invoke-Maint $accountArgs
-  if ($code -ne 0) { Write-Host "Stopped with exit code $code (see errors above)." -ForegroundColor Red }
+if ($preview -ne 'Y') {
+  if ($doMirror) {
+    Invoke-Mirror @()
+    $code = $LASTEXITCODE
+  } elseif ($maint) {
+    $code = Invoke-Maint $accountArgs
+    if ($code -ne 0) { Write-Host "Stopped with exit code $code (see errors above)." -ForegroundColor Red }
+  } else {
+    Invoke-Engine ($accountArgs + $windowArgs)
+    $code = $LASTEXITCODE
+  }
 } else {
   if ($doMirror) {
     Invoke-Mirror @('--dry-run')
