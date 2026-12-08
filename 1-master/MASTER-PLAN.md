@@ -54,6 +54,11 @@ load buttons). Pure HTML/CSS/vanilla JS, no build (`app.js?v=54`). Authoritative
 
 ## 2. Current status (2026-09-20, midday)
 
+- 08 Dec: `tiktok-live/recorder` v1.2 adds account username to panel/folder/CSVs
+  on top of elapsed/countdown, Open CSV folder, and 10m no-change auto-stop;
+  owner is testing live; Open-folder and 10m auto-stop checks remain. See
+  `2-gmvmax/tiktok-live/recorder/DEV_NOTES.md`.
+
 - 19 Nov: `gmvmax-auto` shop-live 3-tab redesign + GMV/TTAM blend + hour slice + creator auto-refresh (grouped picker/Load-more; ads/ttam-options/blended/hourly-blend/hourly-probe routes; hourly grains verified on prod; 6 deploys, tsc clean, uncommitted). See `2-gmvmax/gmvmax-auto/DEV_NOTES.md` Checkpoint 72.
 
 - 18 Nov: `gmvmax-auto` pill task-notes + overdue + live refresh + toast confirmations (undone notes + ≤3 `[overdue]` in ticker, task-first; window event → instant pill refetch; success toasts; 3 deploys, tsc clean, uncommitted). See `2-gmvmax/gmvmax-auto/DEV_NOTES.md` Checkpoint 71.

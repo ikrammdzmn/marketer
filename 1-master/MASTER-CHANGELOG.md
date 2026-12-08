@@ -4,8 +4,42 @@ Repo-wide release record, newest first, in plain words. One line per shipped
 release per folder — detail lives in each folder's own changelog/plan (linked).
 Rule: whoever ships a folder release adds one line here the same session.
 
+## 08 Dec 2026
+
+- `tiktok-live/recorder` v1.2: account username in panel/folder/CSVs, plus
+  elapsed/countdown, Open CSV folder, 10-minute no-change auto-stop, and
+  usage/quick-fix guide; live CSV writing verified, UI edge checks pending
+  -> `2-gmvmax/tiktok-live/recorder/CHANGELOG.md`
+
+## 30 Nov 2026
+
+- `tiktok-account/sync` v29 launcher arrow-key menus + maint combo
+  (uncommitted, AST-verified, owner click-through open): in-console
+  up/down + Enter (no popup), menu 6 = ticks+age back-to-back, mirror
+  slides to 7; Read-Host fallback (scheduler-safe)
+  -> `2-gmvmax/tiktok-account/sync/CHANGELOG.md`
+- `tiktok-account/sync` v30 retire-orphans (owner live retire 30 Nov,
+  strip verified 17 tabs): overlap was 0, ticks 0 - rename-only,
+  no rows moved -> `2-gmvmax/tiktok-account/sync/CHANGELOG.md`
+
+- `tiktok-account/sync` v27 Dashboard Account ID col C (owner live run
+  30 Nov): Neon `account_id` (local fallback), TEXT format for 19 digits,
+  pre-v27 rows shift + backfill -> `2-gmvmax/tiktok-account/sync/CHANGELOG.md`
+
+- `tiktok-account/sync` v26 Neon-sourced renames (owner live run 30 Nov):
+  /accounts Past names is the single source (fail-open to local fields);
+  `@user` prefix claiming covers username-only renames with zero data
+  cleanup -> `2-gmvmax/tiktok-account/sync/CHANGELOG.md`
+- `tiktok-account/sync` v25 rename-aware (uncommitted, stub-verified, live
+  open): prior `name` in `previous_names` / `renamed_from` / format-A
+  `past_names` -> old tab claimed in place (ticks kept), Dashboard row
+  folded, cache/token carried over; `--account` takes old names
+  -> `2-gmvmax/tiktok-account/sync/CHANGELOG.md`
+
 ## 29 Nov 2026
 
+- `gmvmax-auto` `/accounts` Past names redeploy verified (`dpl_7cXdpovA7NS4H9Ym4iYG4FC8wUiK`, tsc clean, uncommitted; `044` already on dev+prod, `Past names` pill live + unticked by default)
+  -> `2-gmvmax/gmvmax-auto/CHANGELOG.md`
 - `g-sheet_tools` `ads-id-live-dashboard` documented (`ADS ID` / `live dashboard` tab: single `B2:B21` inputs, Col E–G live diagnostics + strengths wired to `B45:D52` Normal/Event KPIs, `I1:R2` log strip; sheet-only edits + docs, uncommitted)
   -> `1-2-tools/g-sheet_tools/ads-id-live-dashboard/CHANGELOG.md`
 
