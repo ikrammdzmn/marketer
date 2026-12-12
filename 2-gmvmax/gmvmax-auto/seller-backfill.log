@@ -377,3 +377,151 @@
 2026-11-29 00:30:01 INFO backfill start db=prod range=2026-11-27..2026-11-28 dry_run=False (deadline 25 min)
 2026-11-29 00:30:14 ERROR FATAL db connect: failed to resolve host 'ep-raspy-term-b3d0kyx6-pooler.c-4.ap-southeast-1.aws.neon.tech': [Errno 11001] getaddrinfo failed
 2026-11-29 00:30:25 WARNING telegram failed: <urlopen error [Errno 11001] getaddrinfo failed>
+2026-11-30 00:30:03 INFO backfill start db=prod range=2026-11-28..2026-11-29 dry_run=False (deadline 25 min)
+2026-11-30 00:30:04 INFO token ok (len=143)
+2026-11-30 00:30:04 INFO class map: 26 accounts
+2026-11-30 00:30:04 INFO latest_available_date=2026-11-28
+2026-11-30 00:30:04 INFO skip 2026-11-29 (newer than latest_available)
+2026-11-30 00:30:17 INFO OK 2026-11-28 videos=178 imp_filled=34 (pages n/a)
+2026-11-30 00:30:17 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 178 video-days, 34 imp calls, 0.2 min
+2026-11-30 00:30:22 INFO queue hook exit=0 tail=
+2026-11-30 00:30:21 INFO rank 4 video=7368404788473564436 user=dr.samhan gmv=2196.92 orders=31 views=17083
+2026-11-30 00:30:21 INFO rank 5 video=7708630050572143893 user=himcoffeebydrsamhan3 gmv=1917.22 orders=11 views=5924
+2026-11-30 00:30:21 INFO queue batch=2026-11-28_30d_top5 rows=5 ready=true
+
+2026-12-01 00:30:02 INFO backfill start db=prod range=2026-11-29..2026-11-30 dry_run=False (deadline 25 min)
+2026-12-01 00:30:04 ERROR FATAL db connect: connection failed: connection to server at "3.0.27.201", port 5432 failed: ERROR:  Your account or project has exceeded the quota. Upgrade your plan to increase limits.
+Multiple connection attempts failed. All failures were:
+- host: 'ep-raspy-term-b3d0kyx6-pooler.c-4.ap-southeast-1.aws.neon.tech', port: None, hostaddr: '52.76.212.156': connection failed: connection to server at "52.76.212.156", port 5432 failed: ERROR:  Your account or project has exceeded the quota. Upgrade your plan to increase limits.
+- host: 'ep-raspy-term-b3d0kyx6-pooler.c-4.ap-southeast-1.aws.neon.tech', port: None, hostaddr: '52.76.246.190': connection failed: connection to server at "52.76.246.190", port 5432 failed: ERROR:  Your account or project has exceeded the quota. Upgrade your plan to increase limits.
+- host: 'ep-raspy-term-b3d0kyx6-pooler.c-4.ap-southeast-1.aws.neon.tech', port: None, hostaddr: '3.0.27.201': connection failed: connection to server at "3.0.27.201", port 5432 failed: ERROR:  Your account or project has exceeded the quota. Upgrade your plan to increase limits.
+2026-12-02 00:30:02 INFO backfill start db=prod range=2026-11-30..2026-12-01 dry_run=False (deadline 25 min)
+2026-12-02 00:30:03 INFO token ok (len=143)
+2026-12-02 00:30:03 INFO class map: 26 accounts
+2026-12-02 00:30:04 INFO latest_available_date=2026-11-30
+2026-12-02 00:30:04 INFO skip 2026-12-01 (newer than latest_available)
+2026-12-02 00:30:17 INFO OK 2026-11-30 videos=215 imp_filled=31 (pages n/a)
+2026-12-02 00:30:17 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 215 video-days, 31 imp calls, 0.3 min
+2026-12-02 00:30:23 INFO queue hook exit=0 tail=12-02 00:30:21 INFO rank 4 video=7649642721065372929 user=drsamhanofficial gmv=1987.70 orders=24 views=2096
+2026-12-02 00:30:21 INFO rank 5 video=7708630050572143893 user=himcoffeebydrsamhan3 gmv=1917.22 orders=11 views=6050
+2026-12-02 00:30:21 INFO queue batch=2026-11-30_30d_top5 rows=5 ready=true
+
+2026-12-03 00:30:02 INFO backfill start db=prod range=2026-12-01..2026-12-02 dry_run=False (deadline 25 min)
+2026-12-03 00:30:04 INFO token near expiry, refreshing (old len=79)
+2026-12-03 00:30:04 INFO token refreshed ok (new len=143)
+2026-12-03 00:30:04 INFO token ok (len=143)
+2026-12-03 00:30:04 INFO class map: 26 accounts
+2026-12-03 00:30:04 INFO latest_available_date=2026-12-01
+2026-12-03 00:30:04 INFO skip 2026-12-02 (newer than latest_available)
+2026-12-03 00:30:24 INFO OK 2026-12-01 videos=242 imp_filled=57 (pages n/a)
+2026-12-03 00:30:24 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 242 video-days, 57 imp calls, 0.4 min
+2026-12-03 00:30:28 INFO queue hook exit=0 tail=2-03 00:30:26 INFO rank 4 video=7649642721065372929 user=drsamhanofficial gmv=2043.35 orders=24 views=1981
+2026-12-03 00:30:26 INFO rank 5 video=7693839062930705672 user=himcoffeebydrsamhan2 gmv=1975.08 orders=19 views=14958
+2026-12-03 00:30:26 INFO queue batch=2026-12-01_30d_top5 rows=5 ready=true
+
+2026-12-04 00:30:02 INFO backfill start db=prod range=2026-12-02..2026-12-03 dry_run=False (deadline 25 min)
+2026-12-04 00:30:03 INFO token ok (len=143)
+2026-12-04 00:30:03 INFO class map: 26 accounts
+2026-12-04 00:30:03 INFO latest_available_date=2026-12-02
+2026-12-04 00:30:03 INFO skip 2026-12-03 (newer than latest_available)
+2026-12-04 00:30:20 INFO OK 2026-12-02 videos=189 imp_filled=48 (pages n/a)
+2026-12-04 00:30:20 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 189 video-days, 48 imp calls, 0.3 min
+2026-12-04 00:30:27 INFO queue hook exit=0 tail=2026-12-04 00:30:23 INFO rank 4 video=7693839062930705672 user=himcoffeebydrsamhan2 gmv=1975.08 orders=19 views=14977
+2026-12-04 00:30:23 INFO rank 5 video=7368404788473564436 user=dr.samhan gmv=1863.83 orders=29 views=16398
+2026-12-04 00:30:24 INFO queue batch=2026-12-02_30d_top5 rows=5 ready=true
+
+2026-12-05 00:30:01 INFO backfill start db=prod range=2026-12-03..2026-12-04 dry_run=False (deadline 25 min)
+2026-12-05 00:30:03 INFO token ok (len=143)
+2026-12-05 00:30:03 INFO class map: 26 accounts
+2026-12-05 00:30:03 INFO latest_available_date=2026-12-03
+2026-12-05 00:30:03 INFO skip 2026-12-04 (newer than latest_available)
+2026-12-05 00:30:17 INFO OK 2026-12-03 videos=199 imp_filled=43 (pages n/a)
+2026-12-05 00:30:17 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 199 video-days, 43 imp calls, 0.3 min
+2026-12-05 00:30:47 INFO queue hook exit=0 tail=2026-12-05 00:30:26 INFO rank 5 video=7632999220831735048 user=drhanzalah.extended gmv=1810.72 orders=24 views=32413
+2026-12-05 00:30:26 INFO queue batch=2026-12-03_30d_top5 rows=5 ready=true
+2026-12-05 00:30:47 WARNING telegram failed: <urlopen error _ssl.c:1064: The handshake operation timed out>
+
+2026-12-06 00:30:03 INFO backfill start db=prod range=2026-12-04..2026-12-05 dry_run=False (deadline 25 min)
+2026-12-06 00:30:05 INFO token ok (len=143)
+2026-12-06 00:30:05 INFO class map: 26 accounts
+2026-12-06 00:30:05 INFO latest_available_date=2026-12-04
+2026-12-06 00:30:05 INFO skip 2026-12-05 (newer than latest_available)
+2026-12-06 00:30:32 INFO OK 2026-12-04 videos=207 imp_filled=59 (pages n/a)
+2026-12-06 00:30:32 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 207 video-days, 59 imp calls, 0.5 min
+2026-12-06 00:30:40 INFO queue hook exit=0 tail= 00:30:38 INFO rank 4 video=7693839062930705672 user=himcoffeebydrsamhan2 gmv=2089.99 orders=21 views=14521
+2026-12-06 00:30:38 INFO rank 5 video=7632999220831735048 user=drhanzalah.extended gmv=1924.03 orders=25 views=37643
+2026-12-06 00:30:38 INFO queue batch=2026-12-04_30d_top5 rows=5 ready=true
+
+2026-12-07 00:30:02 INFO backfill start db=prod range=2026-12-05..2026-12-06 dry_run=False (deadline 25 min)
+2026-12-07 00:30:03 INFO token ok (len=143)
+2026-12-07 00:30:03 INFO class map: 26 accounts
+2026-12-07 00:30:03 INFO latest_available_date=2026-12-05
+2026-12-07 00:30:03 INFO skip 2026-12-06 (newer than latest_available)
+2026-12-07 00:30:18 INFO OK 2026-12-05 videos=188 imp_filled=39 (pages n/a)
+2026-12-07 00:30:18 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 188 video-days, 39 imp calls, 0.3 min
+2026-12-07 00:30:30 INFO queue hook exit=0 tail= 00:30:25 INFO rank 4 video=7632999220831735048 user=drhanzalah.extended gmv=1924.03 orders=25 views=38926
+2026-12-07 00:30:25 INFO rank 5 video=7693839062930705672 user=himcoffeebydrsamhan2 gmv=1920.40 orders=19 views=13714
+2026-12-07 00:30:25 INFO queue batch=2026-12-05_30d_top5 rows=5 ready=true
+
+2026-12-08 00:30:02 INFO backfill start db=prod range=2026-12-06..2026-12-07 dry_run=False (deadline 25 min)
+2026-12-08 00:30:04 INFO token ok (len=143)
+2026-12-08 00:30:04 INFO class map: 26 accounts
+2026-12-08 00:30:05 INFO latest_available_date=2026-12-06
+2026-12-08 00:30:05 INFO skip 2026-12-07 (newer than latest_available)
+2026-12-08 00:30:20 INFO OK 2026-12-06 videos=232 imp_filled=45 (pages n/a)
+2026-12-08 00:30:20 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 232 video-days, 45 imp calls, 0.3 min
+2026-12-08 00:30:27 INFO queue hook exit=0 tail=
+2026-12-08 00:30:24 INFO rank 4 video=7632999220831735048 user=drhanzalah.extended gmv=2134.75 orders=28 views=42192
+2026-12-08 00:30:24 INFO rank 5 video=7629397596867480840 user=dr.samhan gmv=1703.43 orders=21 views=34333
+2026-12-08 00:30:24 INFO queue batch=2026-12-06_30d_top5 rows=5 ready=true
+
+2026-12-09 00:30:01 INFO backfill start db=prod range=2026-12-07..2026-12-08 dry_run=False (deadline 25 min)
+2026-12-09 00:30:03 INFO token ok (len=143)
+2026-12-09 00:30:03 INFO class map: 26 accounts
+2026-12-09 00:30:04 INFO latest_available_date=2026-12-07
+2026-12-09 00:30:04 INFO skip 2026-12-08 (newer than latest_available)
+2026-12-09 00:30:18 INFO OK 2026-12-07 videos=195 imp_filled=40 (pages n/a)
+2026-12-09 00:30:18 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 195 video-days, 40 imp calls, 0.3 min
+2026-12-09 00:30:29 INFO queue hook exit=0 tail=
+2026-12-09 00:30:21 INFO rank 4 video=7649642721065372929 user=drsamhanofficial gmv=1557.03 orders=17 views=1228
+2026-12-09 00:30:21 INFO rank 5 video=7660176945765813522 user=firdaus.janon gmv=1547.44 orders=18 views=61339
+2026-12-09 00:30:21 INFO queue batch=2026-12-07_30d_top5 rows=5 ready=true
+
+2026-12-10 00:30:01 INFO backfill start db=prod range=2026-12-08..2026-12-09 dry_run=False (deadline 25 min)
+2026-12-10 00:30:02 INFO token near expiry, refreshing (old len=79)
+2026-12-10 00:30:03 INFO token refreshed ok (new len=143)
+2026-12-10 00:30:03 INFO token ok (len=143)
+2026-12-10 00:30:03 INFO class map: 26 accounts
+2026-12-10 00:30:03 INFO latest_available_date=2026-12-08
+2026-12-10 00:30:03 INFO skip 2026-12-09 (newer than latest_available)
+2026-12-10 00:30:18 INFO OK 2026-12-08 videos=220 imp_filled=47 (pages n/a)
+2026-12-10 00:30:18 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 220 video-days, 47 imp calls, 0.3 min
+2026-12-10 00:30:36 INFO queue hook exit=0 tail=
+2026-12-10 00:30:23 INFO rank 4 video=7660176945765813522 user=firdaus.janon gmv=1668.38 orders=20 views=62191
+2026-12-10 00:30:23 INFO rank 5 video=7649642721065372929 user=drsamhanofficial gmv=1601.54 orders=18 views=1211
+2026-12-10 00:30:23 INFO queue batch=2026-12-08_30d_top5 rows=5 ready=true
+
+2026-12-11 00:30:02 INFO backfill start db=prod range=2026-12-09..2026-12-10 dry_run=False (deadline 25 min)
+2026-12-11 00:30:03 INFO token ok (len=143)
+2026-12-11 00:30:03 INFO class map: 26 accounts
+2026-12-11 00:30:03 INFO latest_available_date=2026-12-09
+2026-12-11 00:30:03 INFO skip 2026-12-10 (newer than latest_available)
+2026-12-11 00:30:14 INFO OK 2026-12-09 videos=184 imp_filled=31 (pages n/a)
+2026-12-11 00:30:14 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 184 video-days, 31 imp calls, 0.2 min
+2026-12-11 00:30:19 INFO queue hook exit=0 tail=
+2026-12-11 00:30:18 INFO rank 4 video=7660176945765813522 user=firdaus.janon gmv=1711.25 orders=21 views=61768
+2026-12-11 00:30:18 INFO rank 5 video=7649642721065372929 user=drsamhanofficial gmv=1601.54 orders=18 views=1097
+2026-12-11 00:30:18 INFO queue batch=2026-12-09_30d_top5 rows=5 ready=true
+
+2026-12-12 00:30:02 INFO backfill start db=prod range=2026-12-10..2026-12-11 dry_run=False (deadline 25 min)
+2026-12-12 00:30:05 INFO token ok (len=143)
+2026-12-12 00:30:05 INFO class map: 26 accounts
+2026-12-12 00:30:05 INFO latest_available_date=2026-12-10
+2026-12-12 00:30:05 INFO skip 2026-12-11 (newer than latest_available)
+2026-12-12 00:30:18 INFO OK 2026-12-10 videos=200 imp_filled=38 (pages n/a)
+2026-12-12 00:30:18 INFO seller-backfill prod: 1 day(s) ok, 0 failed, 200 video-days, 38 imp calls, 0.3 min
+2026-12-12 00:30:23 INFO queue hook exit=0 tail=
+2026-12-12 00:30:21 INFO rank 4 video=7660176945765813522 user=firdaus.janon gmv=1637.01 orders=20 views=61632
+2026-12-12 00:30:21 INFO rank 5 video=7649642721065372929 user=drsamhanofficial gmv=1544.13 orders=17 views=1088
+2026-12-12 00:30:21 INFO queue batch=2026-12-10_30d_top5 rows=5 ready=true
+

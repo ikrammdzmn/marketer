@@ -36,6 +36,10 @@ can use this.
   latest videos into one shared spreadsheet every morning (one tab per
   account + a Dashboard tab with totals). Your helper runs it; you just
   open the sheet. Details in `sync/feature.md`.
+- **Sync + power status page.** The **Sync status** link at the top of the
+  dashboard shows whether the 3 automatic daily copies ran (morning, evening,
+  night), when the laptop last shut down and started, and the latest copy
+  log — with a **Refresh now** button. No technical knowledge needed.
 - **Wrong-login protection.** When linking, the page checks the TikTok
   account you logged in with against the slot and stops you with a clear
   message if they don't match — the wrong account's videos can never

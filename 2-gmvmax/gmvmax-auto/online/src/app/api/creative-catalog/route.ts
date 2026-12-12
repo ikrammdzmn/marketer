@@ -10,7 +10,13 @@ export async function GET() {
   if (!access.ok) return access.response;
   try {
     const c = await query("SELECT campaign_id, label, note, archived FROM creative.catalog_campaigns ORDER BY campaign_id");
-    const p = await query("SELECT product_id, name, note, campaign_id, archived FROM creative.catalog_products ORDER BY product_id");
+    // short_name lands with 047; pre-047 falls back to the old column list.
+    let p;
+    try {
+      p = await query("SELECT product_id, name, short_name, note, campaign_id, archived FROM creative.catalog_products ORDER BY product_id");
+    } catch {
+      p = await query("SELECT product_id, name, note, campaign_id, archived FROM creative.catalog_products ORDER BY product_id");
+    }
     return NextResponse.json({ campaigns: c.rows, products: p.rows });
   } catch (e) {
     return NextResponse.json({ error: "016_creative_catalog.sql not run yet" }, { status: 503 });
@@ -56,6 +62,15 @@ export async function POST(request: Request) {
     }
     await query("BEGIN");
     try {
+      // Column check BEFORE the transaction: a failed statement would abort
+      // it and every later INSERT would fail with "transaction is aborted".
+      const hasShort = (
+        await query(
+          `SELECT 1 FROM information_schema.columns
+           WHERE table_schema = 'creative' AND table_name = 'catalog_products'
+             AND column_name = 'short_name' LIMIT 1`
+        )
+      ).rows.length > 0;
       await query("DELETE FROM creative.catalog_campaigns");
       for (const c of camps) {
         if (!c || !/^\d{5,32}$/.test(String(c.campaign_id ?? ""))) {
@@ -71,8 +86,13 @@ export async function POST(request: Request) {
           await query("ROLLBACK");
           return NextResponse.json({ error: "product_id must be digits" }, { status: 400 });
         }
-        await query("INSERT INTO creative.catalog_products (product_id, name, note, campaign_id, archived) VALUES ($1,$2,$3,$4,$5)",
-          [String(p.product_id), String(p.name ?? ""), String(p.note ?? ""), String(p.campaign_id ?? ""), p.archived === true]);
+        if (hasShort) {
+          await query("INSERT INTO creative.catalog_products (product_id, name, note, campaign_id, archived, short_name) VALUES ($1,$2,$3,$4,$5,$6)",
+            [String(p.product_id), String(p.name ?? ""), String(p.note ?? ""), String(p.campaign_id ?? ""), p.archived === true, String(p.short_name ?? "").slice(0, 24)]);
+        } else {
+          await query("INSERT INTO creative.catalog_products (product_id, name, note, campaign_id, archived) VALUES ($1,$2,$3,$4,$5)",
+            [String(p.product_id), String(p.name ?? ""), String(p.note ?? ""), String(p.campaign_id ?? ""), p.archived === true]);
+        }
       }
       await query("COMMIT");
     } catch (e) {

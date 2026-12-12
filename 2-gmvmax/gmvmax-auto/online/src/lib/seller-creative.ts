@@ -298,15 +298,33 @@ export async function fetchOrganicDay(dateGe: string, dateLt: string): Promise<{
   return { rows: [...seen.values()], latestAvailable, pages };
 }
 
-export async function fetchOrganicImp(videoId: string, dateGe: string, dateLt: string): Promise<{ imp: number | null; clicks: number | null }> {
+export interface OrganicProduct {
+  product_id: string;
+  name: string | null;
+  imp: number | null;
+  clicks: number | null;
+  gmv: number | null;
+  units: number | null;
+  image_url: string | null;
+}
+export interface OrganicImp {
+  imp: number | null;
+  clicks: number | null;
+  products: OrganicProduct[];
+}
+
+export async function fetchOrganicImp(videoId: string, dateGe: string, dateLt: string): Promise<OrganicImp> {
   const data = await shopGet(`${PERF_PATH.replace("/performance", "")}/${encodeURIComponent(videoId)}/products/performance`, {
     start_date_ge: dateGe, end_date_lt: dateLt,
   });
-  // Verified shape (probe 05 Nov): { products: [{ product_impressions,
-  // product_clicks, ... }], total_count, ... } — SUM across products.
+  // Verified shape (probe 05 Nov): { products: [{ id, name,
+  // product_impressions, product_clicks, gmv, units_sold, ... }], total_count }
+  // — sums feed video_day_organic, per-product rows feed video_product_day
+  // (045). One creative can carry several products (listing shows only one).
   const arr = Array.isArray((data as any)?.products) ? (data as any).products : null;
   if (arr) {
     let imp = 0, clicks = 0, hasImp = false, hasClicks = false;
+    const products: OrganicProduct[] = [];
     for (const p of arr) {
       if (p?.product_impressions !== null && p?.product_impressions !== undefined) {
         imp += Math.round(num(p.product_impressions));
@@ -316,8 +334,21 @@ export async function fetchOrganicImp(videoId: string, dateGe: string, dateLt: s
         clicks += Math.round(num(p.product_clicks));
         hasClicks = true;
       }
+      const id = String(p?.id ?? p?.product_id ?? "").trim();
+      if (id) {
+        const img = p?.product_image?.thumb_uri;
+        products.push({
+          product_id: id,
+          name: p?.name !== null && p?.name !== undefined ? String(p.name) : null,
+          imp: p?.product_impressions === null || p?.product_impressions === undefined ? null : Math.round(num(p.product_impressions)),
+          clicks: p?.product_clicks === null || p?.product_clicks === undefined ? null : Math.round(num(p.product_clicks)),
+          gmv: p?.gmv === null || p?.gmv === undefined ? null : money(p.gmv),
+          units: p?.units_sold === null || p?.units_sold === undefined ? null : Math.round(num(p.units_sold)),
+          image_url: typeof img === "string" && img ? img : null,
+        });
+      }
     }
-    return { imp: hasImp ? imp : null, clicks: hasClicks ? clicks : null };
+    return { imp: hasImp ? imp : null, clicks: hasClicks ? clicks : null, products };
   }
   // Fallback: nested `performance`, top-level, and list forms.
   const cands: any[] = [];
@@ -343,7 +374,55 @@ export async function fetchOrganicImp(videoId: string, dateGe: string, dateLt: s
   return {
     imp: pick("product_impressions", "product_impression", "impressions", "imp", "product_views"),
     clicks: pick("product_clicks", "product_click", "clicks", "click"),
+    products: [],
   };
+}
+
+// Full snapshot for one video-day: upsert the returned set, then delete rows
+// that disappeared (product detached). Never delete first (B82: a failed
+// insert would lose the day). Callers treat a missing table as fail-open.
+export async function upsertVideoProducts(videoId: string, date: string, products: OrganicProduct[]): Promise<number> {
+  const byId = new Map<string, OrganicProduct>();
+  for (const p of products) if (p.product_id) byId.set(p.product_id, p);
+  const list = [...byId.values()];
+  if (!list.length) {
+    await query(`DELETE FROM creative.video_product_day WHERE video_id = $1 AND date = $2`, [videoId, date]);
+    return 0;
+  }
+  const write = async (withImage: boolean) => {
+    const vals: string[] = [];
+    const args: any[] = [];
+    const cols = withImage ? 9 : 8;
+    list.forEach((p, j) => {
+      const o = j * cols;
+      vals.push(`(${Array.from({ length: cols }, (_, k) => `$${o + k + 1}`).join(", ")})`);
+      args.push(videoId, date, p.product_id, p.name, p.imp, p.clicks, p.gmv, p.units);
+      if (withImage) args.push(p.image_url);
+    });
+    await query(
+      `INSERT INTO creative.video_product_day
+         (video_id, date, product_id, product_name, imp, clicks, gmv, units${withImage ? ", image_url" : ""})
+       VALUES ${vals.join(", ")}
+       ON CONFLICT (video_id, date, product_id) DO UPDATE SET
+         product_name = EXCLUDED.product_name, imp = EXCLUDED.imp,
+         clicks = EXCLUDED.clicks, gmv = EXCLUDED.gmv, units = EXCLUDED.units,
+         ${withImage ? "image_url = COALESCE(EXCLUDED.image_url, creative.video_product_day.image_url)," : ""}
+         synced_at = NOW()`,
+      args
+    );
+  };
+  try {
+    await write(true);
+  } catch (e) {
+    if (!/image_url/i.test(e instanceof Error ? e.message : "")) throw e;
+    await write(false); // pre-046 DB: keep filling rows without the thumbnail
+  }
+  await query(
+    `DELETE FROM creative.video_product_day
+     WHERE video_id = $1 AND date = $2 AND NOT (product_id = ANY($3))`,
+    [videoId, date, list.map((p) => p.product_id)]
+  );
+  return list.length;
 }
 
 // One raw products/performance payload so the probe can reveal the true

@@ -34,6 +34,15 @@ after 2 seller-less pages. Keep row iff views ≥ 100 OR gmv > 0. Money unwrap
   posted_api/posted_from_id/account_class/cover_url. First-known-wins EXCEPT
   account_class (overwritten every sync from the mapping below).
 - `creative.ads_manager_day` — migrated, EMPTY (integrated pull parked).
+- `creative.video_product_day (video_id, date, product_id)` (045) — per-product
+  `product_name/imp/clicks/gmv/units` (+ `image_url` from 046) from
+  `products/performance`; display labels join
+  `creative.catalog_products.short_name` (047, fallback catalog name →
+  TikTok name → id). The listing
+  `products[]` is primary-only (sample video had 1 there vs 3 real), so THIS
+  is the attachment authority. Writers upsert the returned set then delete
+  rows that disappeared; Seller tab product picker/filter/chips read it.
+  Fail-open everywhere pre-045.
 
 ## Account classes (B-taxonomy, post-pull enrichment — never gates the pull)
 

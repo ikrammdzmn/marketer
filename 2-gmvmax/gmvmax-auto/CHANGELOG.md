@@ -2,6 +2,22 @@
 
 Newest first. One line per shipped step. Rollup: `1-MASTER/MASTER-CHANGELOG.md`.
 
+## 12 Dec 2026 — /catalog refresh + @ prefix display toggles (tsc clean, NOT DEPLOYED, UNCOMMITTED)
+
+- `/catalog` parity with `/accounts` (`catalog/page.tsx`, no API change): campaign/product IDs editable in Edit mode (digits 5-32, named-row validation, duplicate check), campaign-ID rename cascades to linked products with a relink toast, `Product GMV Max Campaigns` title, `<thead>` on every table, product campaign `<select>` fed live from the campaign table (archived marked, orphan `(missing)`), archived rows in one collapsed-by-default `Archived (Nc, Np)` block, top-only action bar with Save-auto-exits + Cancel-discards.
+- `@` display toggles (display-only, default ON, independent per view): accounts username column pill right after `@username` (`creative-acct-at-prefix`), live-board preview header (`creative-live-preview-at-prefix`), full live board header (`creative-live-page-at-prefix`). Stored usernames stay `@`-less. Bugs B156–B158.
+
+## 12 Dec 2026 — Seller Creative per-product rows (045) + product filter/chips + views refresh (tsc + py_compile clean, NOT DEPLOYED, UNCOMMITTED)
+
+- `045_creative_video_product.sql` (owner runs dev+prod): `creative.video_product_day` (video_id, date, product_id PK) + product_name/imp/clicks/gmv/units. The listing `products[]` is primary-only (verified: video `7370561472948178183` = 1 listing product vs 3 real), so products/performance is the attachment authority.
+- Imp leg stores every product and deletes detached rows (upsert-then-delete, never delete-first): `lib/seller-creative.ts` `upsertVideoProducts` + imp route, mirrored in `seller-backfill.py`. `refresh=true` re-pulls rows >3 days old (impressions keep growing; stored 13 vs API 48 on the sample).
+- Seller tab: Product picker (`/api/seller-creative/products`, video count per product), `?product=` filter applied to rows/totals/breakdown, per-row product chips, per-product imp/clicks/GMV/units in both detail panels, `Refresh views` button.
+- `046_creative_video_product_image.sql` (owner runs dev+prod): `image_url` from `product_image.thumb_uri`; row chips are now product dots (thumbnail, initials fallback on a dead signed URL), with the same dot in both detail panels. Writers fall back to the 8-column insert pre-046.
+- `046_creative_video_product_image.sql` (owner runs dev+prod): `image_url` from `product_image.thumb_uri`; row chips are now product dots (thumbnail, initials fallback on a dead signed URL), with the same dot in both detail panels. Writers fall back to the 8-column insert pre-046.
+- `047_catalog_product_short_name.sql` (owner runs dev+prod): `creative.catalog_products.short_name` (≤24). `/catalog` gets a Short column/pill (active + archived tables, save through the same API with a pre-047 fallback). Seller Creative picker/dots/detail prefer short_name → catalog name → TikTok name → id, joined at read time (no copy into video_product_day).
+- Refresh rotation fix: refresh mode now orders product-less rows first, then `synced_at ASC` (was `views DESC`, so low-view videos like `7708630050572143893` never entered the 40/day backlog).
+- Not deployed this session (Vercel CLI auth unavailable).
+
 ## 30 Nov 2026 — /accounts ad-group drill restored (tsc clean, 1 deploy, UNCOMMITTED)
 
 - Drill UI was lost in the 29 Nov merge (page committed without it; Neon rows untouched): rebuilt `Ad groups · budget` (base) + `Booster · budget` columns, expandable tables (RM, ⚠ name flags, ended-greyed MYT schedule), `Sync ad groups` button + synced stamp, fail-open nightly `account_adgroups` step.

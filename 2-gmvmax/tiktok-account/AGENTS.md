@@ -31,7 +31,8 @@ owner's laptop (`127.0.0.1` only, never published as-is).
 - `sync/` — daily TikTok→Sheets bridge (own `AGENTS.md`): `sheet-sync.py`
   reuses dashboard pull/auth by path import (never duplicate, never edit
   `dashboard/` from here), `run-sync.ps1` launcher (window→scope→dry-run
-  menus), `.sheet_id.json` + `logs/` gitignored. Sheet contract (11 sheets,
+  menus) + `setup-schedule.ps1` (3x daily 08:00/17:00/23:00 + 01:00 shutdown;
+  status at dashboard `/schedule`), `.sheet_id.json` + `logs/` gitignored. Sheet contract (11 sheets,
   A-B user customs, C-N system upsert by Video ID, deltas, jump links):
   lives in `sync/AGENTS.md`, not here.
 - `.gitignore` — `csvs/`, `.local_secrets.json`, `__pycache__/`.

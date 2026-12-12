@@ -58,5 +58,5 @@ snapshot numbers into this file.
 
 ## Boundaries
 
-- Creating, pushing, renaming, deleting: UI or explicit owner go only.
+- Creating, pushing, renaming, deleting: UI or explicit owner go only. **No TTAM/GMV Max mutation without explicit "go" per action.**
 - Health-ad claims: check Malaysian rules and TikTok health policy before scaling.

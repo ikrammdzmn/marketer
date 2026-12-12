@@ -38,6 +38,48 @@ function postedAge(v: unknown): string {
   return `${n - 1}d`;
 }
 
+// Catalog short label wins over the long TikTok name (047): short_name →
+// catalog name → TikTok product_name → id.
+function pShort(p: any): string {
+  return String(p?.short_name || p?.catalog_name || p?.name || p?.id || "")
+    .replace(/^NEW!!\s*/i, "")
+    .trim();
+}
+function pFull(p: any): string {
+  return String(p?.name || p?.id || "");
+}
+
+// Compact product badge: real thumbnail when the Shop CDN URL is alive,
+// else an initial in a hashed colour (URLs are signed and can expire).
+function ProductDot({ p }: { p: any }) {
+  const [imgOk, setImgOk] = useState(true);
+  const label = pShort(p);
+  const ini = (label || "?").slice(0, 2).toUpperCase();
+  const hue = [...String(p.id ?? label)].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+  const src = p.image_url ? String(p.image_url) : "";
+  return (
+    <span title={pFull(p) || label || String(p.id)} className="inline-block shrink-0">
+      {src && imgOk ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={src}
+          alt=""
+          onError={() => setImgOk(false)}
+          loading="lazy"
+          className="h-5 w-5 rounded-full object-cover ring-1 ring-zinc-900"
+        />
+      ) : (
+        <span
+          className="flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-bold text-zinc-900 ring-1 ring-zinc-900"
+          style={{ background: `hsl(${hue} 65% 70%)` }}
+        >
+          {ini}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export default function SellerCreativePage() {
   const todayMYT = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
   const shiftMYT = (iso: string, k: number) =>
@@ -61,6 +103,8 @@ export default function SellerCreativePage() {
   const [probing, setProbing] = useState(false);
   const [probeOut, setProbeOut] = useState<any>(null);
   const [cls, setCls] = useState("all");
+  const [product, setProduct] = useState("all");
+  const [productOpts, setProductOpts] = useState<any[]>([]);
   const [sort, setSort] = useState("gmv");
   const [calOpen, setCalOpen] = useState(false);
   const [calPos, setCalPos] = useState<{ top: number; left: number } | null>(null);
@@ -86,6 +130,18 @@ export default function SellerCreativePage() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Product picker options follow range + class (045; empty pre-migration).
+  useEffect(() => {
+    fetch(`/api/seller-creative/products?startDate=${start}&endDate=${end}&accountClass=${cls}`)
+      .then((x) => x.json())
+      .then((d) => {
+        const list = Array.isArray(d.products) ? d.products : [];
+        setProductOpts(list);
+        setProduct((cur) => (cur === "all" || list.some((p: any) => p.id === cur) ? cur : "all"));
+      })
+      .catch(() => setProductOpts([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start, end, cls]);
   function finishProg(t0: number, total: number, okCount: number, failed: string[]) {
     const doneCount = okCount + failed.length;
     const elapsedDone = Math.max(0, Math.round((Date.now() - t0) / 1000));
@@ -104,7 +160,7 @@ export default function SellerCreativePage() {
     setFetchProg({ total: 1, done: 0, label: rangeLabel(start, end), failed: [], startedAt: t0 });
     try {
       const r = await fetch(
-        `/api/seller-creative/overview?startDate=${start}&endDate=${end}&accountClass=${cls}&sort=${sort}&limit=100`
+        `/api/seller-creative/overview?startDate=${start}&endDate=${end}&accountClass=${cls}&product=${encodeURIComponent(product === "all" ? "" : product)}&sort=${sort}&limit=100`
       ).then((x) => x.json());
       if (r.error) {
         setMsg(r.error);
@@ -216,8 +272,9 @@ export default function SellerCreativePage() {
     }
   }
 
-  async function fillImp() {
+  async function fillImp(refresh = false) {
     if (syncing || fetching) return;
+    const verb = refresh ? "Refreshing" : "Filling";
     setSyncing(true);
     try {
       const ma = /^(\d{4})-(\d{2})-(\d{2})/.exec(start);
@@ -240,17 +297,17 @@ export default function SellerCreativePage() {
       const t0 = Date.now();
       fetchCancelRef.current = false;
       clearProgClose();
-      setFetchProg({ total: n, done: 0, label: `Filling product views… ${n}d`, failed: [], startedAt: t0 });
+      setFetchProg({ total: n, done: 0, label: `${verb} product views… ${n}d`, failed: [], startedAt: t0 });
       for (let i = n - 1; i >= 0; i--) {
         if (fetchCancelRef.current) break;
         const d = addDays(start, i);
         const doneDays = n - 1 - i;
-        setFetchProg({ total: n, done: doneDays, label: `Filling product views… ${d}`, failed: [...failed], startedAt: t0 });
+        setFetchProg({ total: n, done: doneDays, label: `${verb} product views… ${d}`, failed: [...failed], startedAt: t0 });
         for (let round = 0; round < 8; round++) {
           if (fetchCancelRef.current) break;
-          setMsg(`Filling product views… ${d} (batch ${round + 1}, +${total} filled)`);
+          setMsg(`${verb} product views… ${d} (batch ${round + 1}, +${total} filled)`);
           try {
-            const r = await postJSON("/api/seller-creative/imp", { shopNumber: "1", date: d, limit: 5 });
+            const r = await postJSON("/api/seller-creative/imp", { shopNumber: "1", date: d, limit: 5, refresh });
             if (r.error) {
               setMsg(`Imp fill stopped: ${r.error}`);
               toast(r.error, "err");
@@ -277,14 +334,54 @@ export default function SellerCreativePage() {
         }
         if (fetchCancelRef.current) break;
         okDays += 1;
-        setFetchProg({ total: n, done: doneDays + 1, label: `Filling product views… ${d}`, failed: [...failed], startedAt: t0 });
+        setFetchProg({ total: n, done: doneDays + 1, label: `${verb} product views… ${d}`, failed: [...failed], startedAt: t0 });
       }
       const cancelled = fetchCancelRef.current;
-      const okMsg = `${cancelled ? "Cancelled: " : ""}Filled product views for ${total} video-days.`;
+      const okMsg = `${cancelled ? "Cancelled: " : ""}${refresh ? "Refreshed" : "Filled"} product views for ${total} video-days.`;
       setMsg(okMsg + (failed.length ? ` · ${failed.length} day(s) failed: ${failed.join(", ")}` : ""));
       toast(okMsg, failed.length || cancelled ? "err" : "ok");
       finishProg(t0, n, okDays, failed);
       if (!failed.length && !cancelled) await load();
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  // Targeted per-video refresh: pulls that creative's organic days in the
+  // current range, newest first, in server batches (never starved by the
+  // day backlog). Same popup + cancel as Fill.
+  async function refreshVideo(videoId: string) {
+    if (syncing || fetching) return;
+    setSyncing(true);
+    const t0 = Date.now();
+    fetchCancelRef.current = false;
+    clearProgClose();
+    setFetchProg({ total: 1, done: 0, label: `Refresh produk ${videoId}`, failed: [], startedAt: t0 });
+    let done = 0, products = 0;
+    const failed: string[] = [];
+    try {
+      for (let round = 0; round < 12; round++) {
+        if (fetchCancelRef.current) break;
+        try {
+          const r = await postJSON("/api/seller-creative/imp", {
+            shopNumber: "1", videoId, startDate: start, endDate: end, limit: 5,
+          });
+          if (r.error) { failed.push(r.error); break; }
+          done += (r.filled ?? 0) + (r.empty ?? 0);
+          products += r.products ?? 0;
+          const remaining = Number(r.remaining ?? 0);
+          setFetchProg({ total: done + remaining, done, label: `Refresh produk ${videoId} · +${products} produk`, failed: [...failed], startedAt: t0 });
+          if (remaining <= 0) break;
+        } catch (e) {
+          failed.push(e instanceof Error ? e.message : "failed");
+          break;
+        }
+      }
+      const okMsg = `${fetchCancelRef.current ? "Cancelled: " : ""}Refreshed ${done} hari, ${products} baris produk.`;
+      setMsg(okMsg + (failed.length ? ` · ${failed.length} gagal` : ""));
+      toast(okMsg, failed.length ? "err" : "ok");
+      finishProg(t0, Math.max(1, done), done, failed);
+      if (!failed.length) await load();
     } finally {
       setSyncing(false);
     }
@@ -430,8 +527,11 @@ export default function SellerCreativePage() {
             <button onClick={sync} disabled={syncing || fetching} className="inline-flex items-center gap-2 rounded bg-emerald-700 px-3 py-1 hover:bg-emerald-600 disabled:opacity-50">
               {syncing ? (<><Spin className="h-3 w-3 border-white/60 border-t-transparent" />Syncing…</>) : "Sync from Shop"}
             </button>
-            <button onClick={fillImp} disabled={syncing || fetching} title="Fill product views/clicks for big and selling videos (slow TikTok leg, runs in small batches)" className="inline-flex items-center gap-2 rounded border border-zinc-700 px-3 py-1 hover:bg-zinc-800 disabled:opacity-50">
+            <button onClick={() => fillImp(false)} disabled={syncing || fetching} title="Fill product views/clicks + per-product rows for big and selling videos (slow TikTok leg, runs in small batches)" className="inline-flex items-center gap-2 rounded border border-zinc-700 px-3 py-1 hover:bg-zinc-800 disabled:opacity-50">
               Fill product views
+            </button>
+            <button onClick={() => fillImp(true)} disabled={syncing || fetching} title="Re-pull product views older than 3 days (impressions keep growing after the first fill)" className="inline-flex items-center gap-2 rounded border border-zinc-700 px-3 py-1 hover:bg-zinc-800 disabled:opacity-50">
+              Refresh views
             </button>
             <select value={cls} onChange={(e) => setCls(e.target.value)} title="Account class (from /accounts mapping)" className="max-w-48 rounded bg-zinc-900 px-2 py-1">
               <option value="all">Class: All</option>
@@ -439,6 +539,14 @@ export default function SellerCreativePage() {
               <option value="top_affiliate">Top Affiliate</option>
               <option value="affiliate">Affiliate</option>
               <option value="inactive">Inactive</option>
+            </select>
+            <select value={product} onChange={(e) => setProduct(e.target.value)} title="Attached product (from products/performance; a video can carry several)" className="max-w-64 rounded bg-zinc-900 px-2 py-1">
+              <option value="all">Product: All</option>
+              {productOpts.map((p: any) => (
+                <option key={p.id} value={p.id}>
+                  {pShort(p).slice(0, 54)}{p.videos ? ` (${p.videos})` : ""}
+                </option>
+              ))}
             </select>
             <select value={sort} onChange={(e) => setSort(e.target.value)} className="max-w-48 rounded bg-zinc-900 px-2 py-1">
               <option value="gmv">Sort: GMV</option>
@@ -572,7 +680,20 @@ export default function SellerCreativePage() {
                             <div>GMV Max: <span className="text-zinc-200">{r.in_gmvmax ? `Ya (MYR ${f2(num(r.gmvmax_gmv))})` : "Tidak"}</span><Hint text="Ya = video ini juga menjual melalui iklan GMV Max dalam tempoh ini." /></div>
                             <div>Days: <span className="text-zinc-200">{r.days}</span> · Class: <span className="text-zinc-200">{r.account_class ?? "affiliate"}</span><Hint text="Dari senarai /accounts: Internal / Top Affiliate / Affiliate / Inactive." /></div>
                             <div>Untung: <span className="text-zinc-200">RM{f2(num(r.untung))}</span> · Kos ads: <span className="text-zinc-200">RM{f2(num(r.gmvmax_cost))}</span><Hint text="Untung = GMV × 0.35 − kos ads (margin 35% andaian). Kos = belanja GMV Max video ini." /></div>
+                            {r.products?.length ? (
+                              <div className="col-span-2">
+                                <div className="font-medium text-zinc-200">Produk terlibat ({r.products.length}):<Hint text="Dari products/performance: satu video boleh bawa beberapa produk. Imp/klik/GMV setiap produk; baris video menjumlahkan semua produk." /></div>
+                                {r.products.map((p: any) => (
+                                  <div key={p.id} className="flex items-center gap-1 text-zinc-400">
+                                    <ProductDot p={p} />
+                                    <span className="text-zinc-200" title={pFull(p)}>{pShort(p)}</span>
+                                    <span className="text-zinc-500"> · imp {p.imp === null ? "—" : f0(num(p.imp))} · klik {p.clicks === null ? "—" : f0(num(p.clicks))} · RM{f2(num(p.gmv))} · {f0(num(p.units))} unit</span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : null}
                           </div>
+                          <button onClick={(e) => { e.stopPropagation(); refreshVideo(String(r.video_id)); }} disabled={syncing || fetching} title="Re-pull this video's product rows for the selected range" className="mt-2 mr-2 inline-block rounded-lg border border-emerald-700 px-3 py-1 font-medium text-emerald-200 hover:bg-emerald-900/40 disabled:opacity-50">Refresh produk</button>
                           <a href={`https://www.tiktok.com/@_/video/${r.video_id}`} target="_blank" rel="noreferrer" className="mt-2 inline-block rounded-lg bg-sky-600 px-3 py-1 font-medium text-white hover:bg-sky-500">Buka di TikTok</a>
                         </div>
                       </div>
@@ -621,6 +742,14 @@ export default function SellerCreativePage() {
                         </a>
                         <div className="text-[10px] text-zinc-500">{postedAge(r.posted_api ?? r.posted_from_id) !== "—" ? `${postedAge(r.posted_api ?? r.posted_from_id)} old` : "age unknown"}</div>
                         <div className="font-mono text-[10px] text-zinc-600">{r.video_id}</div>
+                        {r.products?.length ? (
+                          <div className="mt-0.5 flex items-center gap-0.5">
+                            {r.products.slice(0, 3).map((p: any) => <ProductDot key={p.id} p={p} />)}
+                            {r.products.length > 3 ? (
+                              <span className="rounded-full bg-zinc-800 px-1 text-[9px] text-zinc-400">+{r.products.length - 3}</span>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </td>
                       <td className="px-2 py-1.5 text-zinc-300">{r.username ?? "—"}</td>
                       <td className="px-2 py-1.5 text-zinc-400">{r.account_class ?? "affiliate"}</td>
@@ -662,7 +791,20 @@ export default function SellerCreativePage() {
                             <div className="mt-2 grid grid-cols-2 gap-1 text-[11px] text-zinc-400">
                               <div>Untung: <span className="text-zinc-200">RM{f2(num(r.untung))}</span> · Kos ads: <span className="text-zinc-200">RM{f2(num(r.gmvmax_cost))}</span></div>
                               <div>GMV Max: <span className="text-zinc-200">{r.in_gmvmax ? `Ya (MYR ${f2(num(r.gmvmax_gmv))})` : "Tidak"}</span> · Class: <span className="text-zinc-200">{r.account_class ?? "affiliate"}</span></div>
+                              {r.products?.length ? (
+                                <div className="col-span-2">
+                                  <div className="font-medium text-zinc-200">Produk terlibat ({r.products.length}):<Hint text="Dari products/performance: satu video boleh bawa beberapa produk. Imp/klik/GMV setiap produk; baris video menjumlahkan semua produk." /></div>
+                                  {r.products.map((p: any) => (
+                                    <div key={p.id} className="flex items-center gap-1 text-zinc-400">
+                                      <ProductDot p={p} />
+                                      <span className="text-zinc-200" title={pFull(p)}>{pShort(p)}</span>
+                                      <span className="text-zinc-500"> · imp {p.imp === null ? "—" : f0(num(p.imp))} · klik {p.clicks === null ? "—" : f0(num(p.clicks))} · RM{f2(num(p.gmv))} · {f0(num(p.units))} unit</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : null}
                             </div>
+                            <button onClick={(e) => { e.stopPropagation(); refreshVideo(String(r.video_id)); }} disabled={syncing || fetching} title="Re-pull this video's product rows for the selected range" className="mt-2 mr-2 inline-block rounded-lg border border-emerald-700 px-3 py-1 font-medium text-emerald-200 hover:bg-emerald-900/40 disabled:opacity-50">Refresh produk</button>
                             <a href={`https://www.tiktok.com/@_/video/${r.video_id}`} target="_blank" rel="noreferrer" className="mt-2 inline-block rounded-lg border border-zinc-700 px-3 py-1 text-zinc-200 hover:bg-zinc-800">Open in TikTok ↗</a>
                           </div>
                         </div>

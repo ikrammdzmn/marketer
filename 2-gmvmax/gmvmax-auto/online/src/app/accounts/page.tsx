@@ -17,6 +17,13 @@ function getStoredLiveNotes(): string[] {
 }
 // Dr. Samhan's Ads identity: no boosters shown for this account (owner call).
 const DR_SAMHAN_IDENTITY = "fcba7163-a432-51da-bb40-8aa784dee21a";
+// Display-only "@" prefix toggles (one per view, independent). Default ON.
+function readAtFlag(key: string): boolean {
+  try { const v = localStorage.getItem(key); return v === null ? true : v === "1"; } catch { return true; }
+}
+function writeAtFlag(key: string, on: boolean) {
+  try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* private mode */ }
+}
 
 export default function AccountsPage() {
   const [accounts, setAccounts] = useState<any[]>([]);
@@ -30,6 +37,8 @@ export default function AccountsPage() {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const [showAt, setShowAt] = useState<boolean>(() => readAtFlag("creative-acct-at-prefix"));
+  const [showAtPreview, setShowAtPreview] = useState<boolean>(() => readAtFlag("creative-live-preview-at-prefix"));
   const [acctCols, setAcctCols] = useState<Record<string, boolean>>(() => {
     try { return { name: true, username: true, account_id: false, identity_id: false, note: true, active: true, live: true, live_note: true, past_names: false, top_affiliate: true, updated_at: true, row_num: true, adgroups: true, booster: true, ...JSON.parse(localStorage.getItem("creative-acct-cols-v2") ?? "{}") }; }
     catch { return { name: true, username: true, account_id: false, identity_id: false, note: true, active: true, live: true, live_note: true, past_names: false, top_affiliate: true, updated_at: true, row_num: true, adgroups: true, booster: true }; }
@@ -343,6 +352,7 @@ export default function AccountsPage() {
             <div className="mb-2 flex flex-wrap items-baseline gap-2">
               <span className="text-[13px] font-semibold">Live board ({board.total})</span>
               <span className="flex-1" />
+              <button onClick={() => { const n = !showAtPreview; setShowAtPreview(n); writeAtFlag("creative-live-preview-at-prefix", n); }} title="Show @ before usernames in this preview" className={`rounded-full border px-2 py-0.5 text-[11px] ${showAtPreview ? "border-zinc-600 text-zinc-200" : "border-zinc-800 text-zinc-600 line-through"}`}>@</button>
               <Link href="/accounts/live" className="text-[12px] text-emerald-300 hover:underline">View full board →</Link>
             </div>
             <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
@@ -356,7 +366,7 @@ export default function AccountsPage() {
                       return (
                       <li key={String(a.name)} title={dispUser ? `${a.name} (@${dispUser})` : String(a.name)} className="px-2 py-1.5">
                         <div className="truncate text-[12px] font-medium text-zinc-100">{a.name}</div>
-                        {dispUser && <div className="truncate text-[11px] text-zinc-500">@{dispUser}</div>}
+                        {dispUser && <div className="truncate text-[11px] text-zinc-500">{showAtPreview ? `@${dispUser}` : dispUser}</div>}
                       </li>
                       );
                     })}
@@ -392,7 +402,10 @@ export default function AccountsPage() {
       </div>
       <div className="mb-2 flex flex-wrap gap-1 text-[11px]">
         {[["row_num", "No."], ["name", "Name"], ["username", "@username"], ["past_names", "Past names"], ["account_id", "ID"], ["identity_id", "Ads Identity ID"], ["note", "Note"], ["active", "Active"], ["live", "Live"], ["live_note", "Live note"], ["top_affiliate", "Top"], ["updated_at", "Updated"], ["adgroups", "Ad groups"], ["booster", "Booster"]].map(([k, label]) => (
-          <button key={k} onClick={() => toggleAcctCol(k)} className={`rounded-full border px-2 py-0.5 ${acctCols[k] ? "border-zinc-600 text-zinc-200" : "border-zinc-800 text-zinc-600 line-through"}`}>{label}</button>
+          <Fragment key={k}>
+            <button onClick={() => toggleAcctCol(k)} className={`rounded-full border px-2 py-0.5 ${acctCols[k] ? "border-zinc-600 text-zinc-200" : "border-zinc-800 text-zinc-600 line-through"}`}>{label}</button>
+            {k === "username" && <button onClick={() => { const n = !showAt; setShowAt(n); writeAtFlag("creative-acct-at-prefix", n); }} title="Show @ before usernames in the username column" className={`rounded-full border px-2 py-0.5 ${showAt ? "border-zinc-600 text-zinc-200" : "border-zinc-800 text-zinc-600 line-through"}`}>@</button>}
+          </Fragment>
         ))}
       </div>
       {(() => {
@@ -431,7 +444,7 @@ export default function AccountsPage() {
                         {acctCols.row_num && <td className="w-8 px-1 py-1 text-right text-zinc-500">{n}.</td>}
                         {editing && <td className="w-8 px-1 py-1"><span draggable title="Drag to reorder" onDragStart={() => setDragUid(a._uid)} onDragEnd={() => setDragUid(null)} className="cursor-move text-zinc-500">⠿</span></td>}
                         {acctCols.name && <td className="px-1 py-1">{editing ? <input value={a.name ?? ""} title={a.name ?? ""} onChange={(e) => patch(a._uid, { name: e.target.value })} placeholder="Exact account name" className="w-56 rounded bg-zinc-900 px-1 py-0.5" /> : <span title={a.name ?? ""} className="font-medium">{a.name}</span>}</td>}
-                        {acctCols.username && <td className="px-1 py-1">{editing ? <input value={a.username ?? ""} title={String(a.username ?? "").trim().replace(/^@+/, "")} onChange={(e) => patch(a._uid, { username: e.target.value })} placeholder="username or @username" className="w-44 rounded bg-zinc-900 px-1 py-0.5" /> : (() => { const dispUser = String(a.username ?? "").trim().replace(/^@+/, ""); return <span title={dispUser} className="text-zinc-400">{dispUser ? `@${dispUser}` : "—"}</span>; })()}</td>}
+                        {acctCols.username && <td className="px-1 py-1">{editing ? <input value={a.username ?? ""} title={String(a.username ?? "").trim().replace(/^@+/, "")} onChange={(e) => patch(a._uid, { username: e.target.value })} placeholder="username or @username" className="w-44 rounded bg-zinc-900 px-1 py-0.5" /> : (() => { const dispUser = String(a.username ?? "").trim().replace(/^@+/, ""); return <span title={dispUser} className="text-zinc-400">{dispUser ? (showAt ? `@${dispUser}` : dispUser) : "—"}</span>; })()}</td>}
                         {acctCols.past_names && <td className="min-w-64 px-1 py-1">{editing ? <input value={a.past_names ?? ""} onChange={(e) => patch(a._uid, { past_names: e.target.value })} placeholder="e.g. Old Name (@olduser); Another (@user2)" className="w-64 rounded bg-zinc-900 px-1 py-0.5" /> : (a.past_names ? <span title={a.past_names ?? ""} className="block max-w-64 break-words text-zinc-500">{a.past_names}</span> : <span className="text-zinc-600">—</span>)}</td>}
                         {acctCols.account_id && <td className="px-1 py-1">{editing ? <input value={a.account_id ?? ""} title={a.account_id ?? ""} onChange={(e) => patch(a._uid, { account_id: e.target.value })} placeholder="ID (optional)" className="w-48 rounded bg-zinc-900 px-1 py-0.5 focus:w-64" /> : <span title={a.account_id ?? ""} className="break-all text-zinc-500">{a.account_id || "—"}</span>}</td>}
                         {acctCols.identity_id && <td className="px-1 py-1">{editing ? <input value={a.identity_id ?? ""} title={a.identity_id ?? ""} onChange={(e) => patch(a._uid, { identity_id: e.target.value })} placeholder="Identity ID (optional)" className="w-72 rounded bg-zinc-900 px-1 py-0.5 focus:w-96" /> : <span title={a.identity_id ?? ""} className="break-all text-zinc-500">{a.identity_id || "—"}</span>}</td>}

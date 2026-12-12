@@ -10,6 +10,9 @@ import { ModuleRedirect } from "../../module-gate";
 export default function LiveBoardPage() {
   const [accounts, setAccounts] = useState<any[]>([]);
   const [msg, setMsg] = useState("Loading…");
+  const [showAt, setShowAt] = useState<boolean>(() => {
+    try { const v = localStorage.getItem("creative-live-page-at-prefix"); return v === null ? true : v === "1"; } catch { return true; }
+  });
 
   useEffect(() => {
     fetch("/api/creative-accounts", { cache: "no-store" })
@@ -33,6 +36,7 @@ export default function LiveBoardPage() {
       <div className="mb-3 flex flex-wrap items-baseline gap-2">
         <h2 className="text-lg font-semibold">Live board ({board.total})</h2>
         <span className="flex-1" />
+        <button onClick={() => { const n = !showAt; setShowAt(n); try { localStorage.setItem("creative-live-page-at-prefix", n ? "1" : "0"); } catch { /* private mode */ } }} title="Show @ before usernames" className={`rounded-full border px-2 py-0.5 text-[11px] ${showAt ? "border-zinc-600 text-zinc-200" : "border-zinc-800 text-zinc-600 line-through"}`}>@</button>
         <Link href="/accounts" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-[13px] hover:bg-zinc-800">← Accounts</Link>
       </div>
       <p className="mb-2 text-[12px] text-zinc-400">
@@ -53,7 +57,7 @@ export default function LiveBoardPage() {
                 return (
                 <li key={String(a.name)} title={dispUser ? `${a.name} (@${dispUser})` : String(a.name)} className="px-3 py-2">
                   <div className="text-[13px] font-medium text-zinc-100">{a.name}</div>
-                  {dispUser && <div className="truncate text-[12px] text-zinc-500">@{dispUser}</div>}
+                  {dispUser && <div className="truncate text-[12px] text-zinc-500">{showAt ? `@${dispUser}` : dispUser}</div>}
                 </li>
                 );
               })}

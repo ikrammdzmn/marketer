@@ -344,6 +344,7 @@ def fetch_imp(video_id, date_ge, date_lt, creds):
     if isinstance(arr, list):
         imp = clicks = 0
         has_i = has_c = False
+        prods = []
         for p in arr:
             if p.get("product_impressions") is not None:
                 imp += round(num(p.get("product_impressions")))
@@ -351,7 +352,19 @@ def fetch_imp(video_id, date_ge, date_lt, creds):
             if p.get("product_clicks") is not None:
                 clicks += round(num(p.get("product_clicks")))
                 has_c = True
-        return (imp if has_i else None, clicks if has_c else None)
+            pid = str(p.get("id") or p.get("product_id") or "").strip()
+            if pid:
+                img = p.get("product_image")
+                prods.append({
+                    "product_id": pid,
+                    "name": None if p.get("name") is None else str(p.get("name")),
+                    "imp": None if p.get("product_impressions") is None else round(num(p.get("product_impressions"))),
+                    "clicks": None if p.get("product_clicks") is None else round(num(p.get("product_clicks"))),
+                    "gmv": None if p.get("gmv") is None else money(p.get("gmv")),
+                    "units": None if p.get("units_sold") is None else round(num(p.get("units_sold"))),
+                    "image_url": (img.get("thumb_uri") if isinstance(img, dict) else None) or None,
+                })
+        return (imp if has_i else None, clicks if has_c else None, prods)
     # fallback key scan
     cands = [data.get("performance"), data.get("data"), data]
     if isinstance(data.get("list"), list) and data["list"]:
@@ -374,7 +387,7 @@ def fetch_imp(video_id, date_ge, date_lt, creds):
         return None
 
     return (pick("product_impressions", "product_impression", "impressions", "imp", "product_views"),
-            pick("product_clicks", "product_click", "clicks", "click"))
+            pick("product_clicks", "product_click", "clicks", "click"), [])
 
 
 def norm_user(u):
@@ -473,6 +486,58 @@ def upsert_meta(con, rows, class_map, dry_run):
                 args)
             n += len(part)
     con.commit()
+    return n
+
+
+def upsert_products(con, day, imp_by_id, dry_run):
+    """Per-product rows for one video-day (045). Full snapshot: upsert the
+    returned set, then delete rows that disappeared. Missing table = skip
+    (owner has not run 045 yet) so the nightly never fails on it."""
+    if dry_run or not imp_by_id:
+        return 0
+    n = 0
+    try:
+        with con.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM information_schema.columns WHERE table_schema = 'creative'"
+                " AND table_name = 'video_product_day' AND column_name = 'image_url'")
+            has_img = cur.fetchone() is not None
+            for vid, (_, _, prods) in imp_by_id.items():
+                by_id = {p["product_id"]: p for p in (prods or []) if p.get("product_id")}
+                if not by_id:
+                    continue
+                vals, args = [], []
+                for p in by_id.values():
+                    if has_img:
+                        vals.append("(%s, %s, %s, %s, %s, %s, %s, %s, %s)")
+                        args += [vid, day, p["product_id"], p["name"], p["imp"],
+                                 p["clicks"], p["gmv"], p["units"], p.get("image_url")]
+                    else:
+                        vals.append("(%s, %s, %s, %s, %s, %s, %s, %s)")
+                        args += [vid, day, p["product_id"], p["name"], p["imp"],
+                                 p["clicks"], p["gmv"], p["units"]]
+                cur.execute(
+                    "INSERT INTO creative.video_product_day"
+                    " (video_id, date, product_id, product_name, imp, clicks, gmv, units"
+                    + (", image_url" if has_img else "") + ")"
+                    f" VALUES {', '.join(vals)}"
+                    " ON CONFLICT (video_id, date, product_id) DO UPDATE SET"
+                    " product_name = EXCLUDED.product_name, imp = EXCLUDED.imp,"
+                    " clicks = EXCLUDED.clicks, gmv = EXCLUDED.gmv, units = EXCLUDED.units,"
+                    + (" image_url = COALESCE(EXCLUDED.image_url, creative.video_product_day.image_url),"
+                       if has_img else "")
+                    + " synced_at = NOW()", args)
+                cur.execute(
+                    "DELETE FROM creative.video_product_day WHERE video_id = %s AND date = %s"
+                    " AND NOT (product_id = ANY(%s))", (vid, day, sorted(by_id)))
+                n += len(by_id)
+        con.commit()
+    except Exception as e:
+        LOG.warning("product rows skipped (%s) — run migration 045?", e)
+        try:
+            con.rollback()
+        except Exception:
+            pass
     return n
 
 
@@ -589,7 +654,7 @@ def main():
             # clicks need the date — second pass inside same transaction region
             if not a.dry_run and imp_by_id:
                 with con.cursor() as cur:
-                    for vid, (_, clicks) in imp_by_id.items():
+                    for vid, (_, clicks, _prods) in imp_by_id.items():
                         if clicks is not None:
                             cur.execute(
                                 "UPDATE creative.video_day_organic SET clicks = %s,"
@@ -597,6 +662,7 @@ def main():
                                 (clicks, vid, day))
                 con.commit()
             upsert_meta(con, rows, class_map, a.dry_run)
+            n_prod = upsert_products(con, day, imp_by_id, a.dry_run)
         except Exception as e:
             fail_days += 1
             fails.append(f"{day}: db {e}")

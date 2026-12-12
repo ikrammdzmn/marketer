@@ -4,11 +4,13 @@ import { requireModule } from "@/lib/authz";
 
 export const dynamic = "force-dynamic";
 
-// GET /api/seller-creative/overview?startDate=&endDate=&accountClass=&sort=&limit=
+// GET /api/seller-creative/overview?startDate=&endDate=&accountClass=&product=&sort=&limit=
 // DB read over creative.video_day_organic joined to video_meta (+ GMV-Max
 // join for the "Dalam GMV Max" column — same video ID both sides, never summed).
 // accountClass: all|internal|top_affiliate|affiliate|inactive (B-taxonomy,
 // DB-sourced from creative.accounts; unregistered → affiliate).
+// product: exact product_id from creative.video_product_day (045) — a video
+// appears under EVERY attached product; never sum two product views together.
 // Phase 1: category breakdown, selling count, per-row status + order/1k,
 // GMV-Max join, 60+40 split (60 by GMV + 40 by views, deduped).
 type Row = {
@@ -37,6 +39,23 @@ function statusOf(r: Row, minOrders: number, avgSellerGmv: number): string {
   return "Baik";
 }
 
+// 047 lands the short label; cache the column check per server instance.
+let shortCol: boolean | null = null;
+async function hasCatalogShort(): Promise<boolean> {
+  if (shortCol !== null) return shortCol;
+  try {
+    const r = await query(
+      `SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'creative' AND table_name = 'catalog_products'
+         AND column_name = 'short_name' LIMIT 1`
+    );
+    shortCol = r.rows.length > 0;
+  } catch {
+    shortCol = false;
+  }
+  return shortCol;
+}
+
 export async function GET(request: Request) {
   const access = await requireModule("seller-creative");
   if (!access.ok) return access.response;
@@ -44,6 +63,7 @@ export async function GET(request: Request) {
   const startDate = searchParams.get("startDate") ?? "";
   const endDate = searchParams.get("endDate") ?? startDate;
   const accountClass = (searchParams.get("accountClass") ?? "all").toLowerCase();
+  const product = (searchParams.get("product") ?? "").trim();
   const sort = (searchParams.get("sort") ?? "gmv").toLowerCase();
   const limit = Math.min(Math.max(Number(searchParams.get("limit") ?? 100) || 100, 1), 500);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate))
@@ -58,7 +78,40 @@ export async function GET(request: Request) {
     sort === "views" ? "SUM(o.views) DESC" :
     sort === "orders" ? "SUM(COALESCE(o.sku_orders,0)) DESC" : "SUM(COALESCE(o.gmv,0)) DESC";
   const cls = ["internal", "top_affiliate", "affiliate", "inactive"].includes(accountClass) ? accountClass : "all";
-  const clsFilter = cls === "all" ? "" : "AND COALESCE(m.account_class,'affiliate') = $4";
+  // Row queries reserve $1 start, $2 end, $3 limit; filters start at $4.
+  const extra: string[] = [];
+  const extraArgs: any[] = [];
+  let ph = 4;
+  if (cls !== "all") {
+    extra.push(`AND COALESCE(m.account_class,'affiliate') = $${ph}`);
+    extraArgs.push(cls);
+    ph++;
+  }
+  if (product) {
+    extra.push(`AND EXISTS (SELECT 1 FROM creative.video_product_day pd
+         WHERE pd.video_id = o.video_id AND pd.product_id = $${ph}
+           AND pd.date >= $1::date AND pd.date <= $2::date)`);
+    extraArgs.push(product);
+    ph++;
+  }
+  const extraSql = extra.join("\n       ");
+  // Totals/breakdown reserve $1 start, $2 end; filters start at $3.
+  const tExtra: string[] = [];
+  const tArgs: any[] = [];
+  let tph = 3;
+  if (cls !== "all") {
+    tExtra.push(`AND COALESCE(m.account_class,'affiliate') = $${tph}`);
+    tArgs.push(cls);
+    tph++;
+  }
+  if (product) {
+    tExtra.push(`AND EXISTS (SELECT 1 FROM creative.video_product_day pd
+           WHERE pd.video_id = o.video_id AND pd.product_id = $${tph}
+             AND pd.date >= $1::date AND pd.date <= $2::date)`);
+    tArgs.push(product);
+    tph++;
+  }
+  const tExtraSql = tExtra.join("\n         ");
   // daily_rows.date is TEXT YYYY-MM-DD, organic date is DATE — cast each
   // use explicitly (B143: shared $1 across DATE/TEXT contexts errors
   // "operator does not exist: date >= text").
@@ -87,7 +140,7 @@ export async function GET(request: Request) {
        FROM creative.video_day_organic o
        LEFT JOIN creative.video_meta m ON m.video_id = o.video_id
        ${gmvJoin}
-       WHERE o.date >= $1::date AND o.date <= $2::date ${clsFilter}
+       WHERE o.date >= $1::date AND o.date <= $2::date ${extraSql}
        GROUP BY o.video_id`;
   try {
     let rows: Row[];
@@ -97,17 +150,11 @@ export async function GET(request: Request) {
       const nSell = 60;
       const nDisc = Math.min(40, limit - nSell);
       const sellQ = `${baseSelect} ORDER BY SUM(COALESCE(o.gmv,0)) DESC LIMIT $3`;
-      const sellR = await query(
-        sellQ,
-        cls === "all" ? [startDate, endDate, nSell] : [startDate, endDate, nSell, cls]
-      );
+      const sellR = await query(sellQ, [startDate, endDate, nSell, ...extraArgs]);
       const seen = new Set(sellR.rows.map((r: Row) => String(r.video_id)));
-      const discQ = `${baseSelect} ORDER BY SUM(o.views) DESC LIMIT $${cls === "all" ? 3 : 4}`;
+      const discQ = `${baseSelect} ORDER BY SUM(o.views) DESC LIMIT $3`;
       // Over-fetch discovery then dedupe in JS (NOT IN with 60 ids is noisy).
-      const discR = await query(
-        discQ,
-        cls === "all" ? [startDate, endDate, nSell + nDisc + 20] : [startDate, endDate, nSell + nDisc + 20, cls]
-      );
+      const discR = await query(discQ, [startDate, endDate, nSell + nDisc + 20, ...extraArgs]);
       const disc = discR.rows
         .filter((r: Row) => !seen.has(String(r.video_id)))
         .slice(0, nDisc);
@@ -116,7 +163,7 @@ export async function GET(request: Request) {
     } else {
       const r = await query(
         `${baseSelect} ORDER BY ${orderExpr} LIMIT $3`,
-        cls === "all" ? [startDate, endDate, limit] : [startDate, endDate, limit, cls]
+        [startDate, endDate, limit, ...extraArgs]
       );
       rows = r.rows;
     }
@@ -143,6 +190,36 @@ export async function GET(request: Request) {
         status: statusOf(r, minOrders, avgSellerGmv),
       };
     });
+    // Per-product rows for the visible videos (045). Fail-open pre-migration:
+    // the page keeps working with an empty chip list.
+    const prodByVideo: Record<string, any[]> = {};
+    try {
+      const ids = rows.map((r) => String(r.video_id));
+      if (ids.length) {
+        const withShort = await hasCatalogShort();
+        const pr = await query(
+          `SELECT p.video_id, p.product_id AS id, MAX(p.product_name) AS name,
+                  MAX(NULLIF(cp.name,'')) AS catalog_name,
+                  ${withShort ? "MAX(NULLIF(cp.short_name,'')) AS short_name," : "NULL AS short_name,"}
+                  MAX(p.image_url) AS image_url,
+                  SUM(p.imp)::bigint AS imp, SUM(p.clicks)::bigint AS clicks,
+                  SUM(COALESCE(p.gmv,0)) AS gmv, SUM(COALESCE(p.units,0))::int AS units
+           FROM creative.video_product_day p
+           LEFT JOIN creative.catalog_products cp ON cp.product_id = p.product_id
+           WHERE p.video_id = ANY($1) AND p.date >= $2::date AND p.date <= $3::date
+           GROUP BY p.video_id, p.product_id
+           ORDER BY p.video_id, SUM(COALESCE(p.gmv,0)) DESC`,
+          [ids, startDate, endDate]
+        );
+        for (const p of pr.rows) (prodByVideo[String(p.video_id)] ??= []).push(p);
+      }
+    } catch {
+      /* pre-045: no product rows yet */
+    }
+    const withProducts = out.map((r) => ({
+      ...r,
+      products: prodByVideo[String(r.video_id)] ?? [],
+    }));
     const t = await query(
       `SELECT COUNT(DISTINCT o.video_id)::int AS videos,
               SUM(o.views)::bigint AS views,
@@ -152,8 +229,8 @@ export async function GET(request: Request) {
        FROM creative.video_day_organic o
        LEFT JOIN creative.video_meta m ON m.video_id = o.video_id
        WHERE o.date >= $1 AND o.date <= $2
-       ${cls === "all" ? "" : "AND COALESCE(m.account_class,'affiliate') = $3"}`,
-      cls === "all" ? [startDate, endDate] : [startDate, endDate, cls]
+         ${tExtraSql}`,
+      [startDate, endDate, ...tArgs]
     );
     const b = await query(
       `SELECT COALESCE(m.account_class,'affiliate') AS cls,
@@ -165,8 +242,9 @@ export async function GET(request: Request) {
        FROM creative.video_day_organic o
        LEFT JOIN creative.video_meta m ON m.video_id = o.video_id
        WHERE o.date >= $1 AND o.date <= $2
+         ${tExtraSql}
        GROUP BY 1`,
-      [startDate, endDate]
+      [startDate, endDate, ...tArgs]
     );
     // Top account per class by views (usernames fill in once metadata lands).
     const topAcc: Record<string, { username: string | null; views: number; gmv: number }> = {};
@@ -191,11 +269,12 @@ export async function GET(request: Request) {
       }
     }
     return NextResponse.json({
-      rows: out,
+      rows: withProducts,
       totals: t.rows[0] ?? null,
       breakdown: b.rows,
       topAccounts: topAcc,
       accountClass: cls,
+      product: product || null,
       sort,
       split,
       rule: {
@@ -207,8 +286,15 @@ export async function GET(request: Request) {
   } catch (e) {
     const msg = e instanceof Error ? e.message : "overview failed";
     const missing = /relation .* does not exist/i.test(msg);
+    const missing45 = /video_product_day/.test(msg);
     return NextResponse.json(
-      { error: missing ? "run migration 038_creative_organic.sql (dev + prod) first" : msg },
+      {
+        error: missing45
+          ? "run migration 045_creative_video_product.sql (dev + prod) first"
+          : missing
+            ? "run migration 038_creative_organic.sql (dev + prod) first"
+            : msg,
+      },
       { status: missing ? 503 : 500 }
     );
   }

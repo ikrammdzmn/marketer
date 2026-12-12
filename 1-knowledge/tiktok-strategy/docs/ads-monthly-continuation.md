@@ -22,6 +22,23 @@
 - Report window: `2026-10-16 to 2026-11-15`, store_ids single
 - Guardrails: ROI ≥7.0, CPA ≤RM21.18 (ROAS10 needs CPA ≤14.83 at AOV 148.29)
 
+## 2026-12-12 — Tarix event seeding closed out
+
+- Both event campaigns `1883365076338849` (VV) + `1883364779363345` (Reach) were `DISABLE` on 12 Dec.
+- Dec 1–12: four ad groups reported 11,987,707 gross impressions at RM15,668.90 total spend. Reach: 9,370,460 / RM8,901.59 / ~RM0.95 CPM; VV: 2,617,247 / RM6,767.31 / ~RM2.59 CPM.
+- 10M impressions was crossed on 10 Dec, not by end of 9 Dec (8,438,366 through 9 Dec). These are summed impressions, not deduplicated reach.
+- New excluded-audience Reach group `1883987568701633` used exclusion `196648074`, spent RM2,937.68 (2,667,450 impressions); its RM690 budget was a daily cap. Extra VV copy `1884179320538114` spent RM1,133.45 (246,731 impressions).
+- Post-ID QA found 10 ads / 9 unique posts in the new Reach group, one duplicate Post ID, a stale/mismatched ad name, and no overlap with the original Reach group's five posts.
+- Reusable procedure + lessons: `event-seeding-campaign-guide.md`. Detailed audience IDs: `../../marketscope/audience-catalog.md`.
+
+## 2026-12-07 — Tarix seeding live (event 10/12)
+
+- Seeding campaigns `1883365076338849` + `1883364779363345` (1 adgroup each, Tarix videos) delivering. Objective to-verify.
+- Warm pool owner-built: `EA|IMPRESSION|TARIX-SEED|7D` (`196647995`) + `30D` (`196648074`), `EA|6SVV|TARIX-SEED|7D` (`196648012`) + `30D` (`196648014`), `EA|CLICK|TARIX-SEED|7D` (`196648010`) + `30D` (`196648006`) — all 0/Unavailable fresh. Autorefresh ON, enhancement OFF, R&F OFF.
+- Feed: 1 new warm adgroup in RT `1871558088306802` (stack 7Ds), don't touch 4 ENABLE winners. Check 08 Dec 12:00 MYT.
+- Maps to 17 Nov rows: (2) Video seeding launching Todo → ONGOING / Watch; (5) CI live RTL broad + retargeting from awareness/seeding Todo → ONGOING / Watch (spec ready, attach when Available).
+- Detail: `live/TTAM-CI-LIVE-BASE-&-BOOSTER.md` (Tarix section) + `marketscope/audience-catalog.md` (07 Dec snapshot).
+
 ## 2026-11-17 — Tarix launch plan recorded (UNPROVED TikTok-manager suggestion)
 
 7 `NEXT SURPASS` rows in Notion `ADS MONTHLY` (Month 2026-11), all tagged unapproved:

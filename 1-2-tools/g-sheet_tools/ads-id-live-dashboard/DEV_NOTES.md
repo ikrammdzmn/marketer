@@ -1,6 +1,7 @@
 # DEV_NOTES - ADS ID / live dashboard
 
-Spreadsheet: `ADS ID` (sheet ID 44 chars, stored outside git)
+Spreadsheet: `ADS ID` (Restricted / private)
+Link: `https://docs.google.com/spreadsheets/d/1etMgzYFOlm_BKo98o_Z95TtTu4bPilDZgLsX8XyfjN8/edit?gid=585168799#gid=585168799`
 Tab: `live dashboard` (`gid=585168799`, renamed from `new sheet` on 29 Nov 2026)
 
 ## Layout Map

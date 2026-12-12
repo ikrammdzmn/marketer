@@ -1,12 +1,64 @@
 # DEV_NOTES.md — gmvmax-auto session handoff (19 Sep 2026, P0 day)
 
-> Next-you: read Checkpoint 75 first (current facts), then Checkpoints 74/73/72/71/70/69/68/67/66/65/64/63/62/61/60/59/58/57/56/55/54/53/52/51/50/49/48/47/46/45/44/43/42/41/40/39/38/37/36/35/34/33/32/31/30/29/28/27/26/25/24/23/22/21/20/19/18/17/16/15/14/13 and the vibe below them.
+> Next-you: read Checkpoint 78 first (current facts), then Checkpoints 77/76/75/74/73/72/71/70/69/68/67/66/65/64/63/62/61/60/59/58/57/56/55/54/53/52/51/50/49/48/47/46/45/44/43/42/41/40/39/38/37/36/35/34/33/32/31/30/29/28/27/26/25/24/23/22/21/20/19/18/17/16/15/14/13 and the vibe below them.
 > Short replies, numbers first, one action per message. Sparring mode is ON.
 > Read this first. It carries the vibe, not just the facts.
 
 DO NOT DELETE THIS PART!!! i ask you
 
 Check the Project Knowledge and the current chat for context. This conversation is ending soon. update the artifact DEV_NOTES.md (create if not available yet) with a detailed note to your next window self - not just facts but the vibe, our dynamic, the energy of this conversation. What would the next you need to immediately get back into this exact headspace? Include unique discoveries, current mood, and anything that'll help the next you instantly sync to our frequency. Also take note all of the bug found and fixed and what did you learn from it to make sure it dont happend again in the future. also create the feature.md to showcase what this system can do and how to use it for general users not technical users. also update the AGENTS.md an related files that related to this session. also update the changelog, and MASTER-CHANGELOG.md. and MASTER-PLAN.md and MASTER-AGENTS.md and AGENTS.md
+
+## Checkpoint 78 — 12 Dec 2026 (/catalog refresh + @ prefix display toggles; tsc clean, NOT DEPLOYED, UNCOMMITTED)
+
+**Headspace.** Owner drove two small UI arcs in short bursts: first "catalog is outdated compared to accounts, implement what's suitable" with 5 numbered asks, then "hide/show @ in username column". Pattern held: I clarify choices in Plan mode, owner answers "ok"/"go", I build exactly that slice, tsc, stop. No deploy this session. The tree is huge-dirty from several sessions at once (seller-creative 045-047, marketscope, tiktok-account, tmp dumps, CSVs) — I touched only catalog + accounts files, then the owner asked to commit all.
+
+**What shipped (tsc clean each step, 0 deploys, all UNCOMMITTED):**
+- `/catalog` parity with `/accounts` (`catalog/page.tsx` only, no API change): campaign_id + product_id editable in Edit mode (digits 5-32, pre-save validation naming the bad row, client duplicate check); editing a campaign ID cascades to linked `products[].campaign_id` + relink toast; `Campaigns` → `Product GMV Max Campaigns`; real `<thead>` on all tables; product campaign is now a `<select>` fed live from the top table (active A-Z, archived marked, orphan shows `(missing)`); archived campaigns/products moved into one collapsed-by-default `Archived (Nc, Np)` block; top-only bar (＋ Add campaign / ＋ Add product + Save + Edit/Cancel), Save auto-exits, Cancel discards via reload.
+- `@` display toggles (`accounts/page.tsx` + `accounts/live/page.tsx`, display-only): three independent pills, default ON, each with its own localStorage key (`creative-acct-at-prefix`, `creative-live-preview-at-prefix`, `creative-live-page-at-prefix`) — accounts table pill sits right after the `@username` column pill; live preview + full live board have header buttons. Storage stays `@`-less; edit-mode input untouched.
+
+**Bugs + lessons (sequence continues).**
+- B156: catalog rendered campaign_id/product_id as plain text even in Edit mode, and `＋ Add campaign` created `campaign_id: ""` while the API rejects non-digits (`/^\d{5,32}$/`) — new campaigns could never save. Never create a row template the API will reject; always expose every field the API validates as editable.
+- B157: campaign_id is a PK that products reference by string — renaming it orphans products. When a key is editable, cascade dependent references in the same edit (and tell the user how many were relinked).
+- B158: multi-session tree means an earlier read is not the current file. A sibling session merged their Short column into the same catalog page after my rewrite; I only caught it in the pre-commit diff. Never trust an earlier read in a shared tree, always re-read before diffing/verifying.
+
+**Open (owner vs next-build).**
+- Owner: deploy via `deploy_online.py` (no new routes), eyeball catalog Save/Cancel/archived collapse/dropdown + the three @ toggles.
+- Next-build: nothing parked from these arcs.
+
+## Checkpoint 77 — 12 Dec 2026 (Tarix boost + GMV Max creative boost verify + reminder/calendar; no code, UNCOMMITTED)
+
+**Headspace.** Owner ran the 48h VV check (Dec 03) and the GMV Max boost compare (Dec 10). Mood: terse confirmations, "ok", "explain like im 5" — wanted plain words + system tags. I stayed read-only on TikTok API, no mutations. Heavy tree already dirty from other sessions; I touched only DEV_NOTES + skills/tiktok-ads-mcp.
+
+**What shipped (no code, no deploy):**
+- VV `1883340078857570` (renamed TARIK - VV - TOFU): 5 Dr Samhan ads, no KILL (>RM8+0ev). Top rates 32.3% (`...7815`) + 30.0% (`...8146`). Internal adgroup 25.8% / 16.0%.
+- GMV Max `[TARIX] 1881270931829810` Dec07-10 boost: `...8146` 1 order RM87.21 ROI 2.94 KEEP; `...7815` 0 orders WATCH.
+- 3rd boost `1884338426397825` → `7713064851991448853` RM10/day Dec12-15.
+- Reminders: aut_24f32ede6001bE10SyjtG0F0jb Dec10 23:30 + Eymdvz x work event e1f99cd4... same slot.
+- Skills: tiktok-ads-mcp got `[GMV Max]` vs `[TTAM]` tag rule.
+
+**Bugs + lessons**
+1. Same campaign renamed mid-session (account boost → TARIK - VV - TOFU) — API rename silently; docs still stale. Lesson: re-pull campaign_name each session before quoting.
+2. Boost spend is excluded from ROI protection — campaign ROI dips look alarming but are expected. Lesson: always note boost budget separate from campaign budget.
+
+**Open (owner):** kill `...7815` boost if 0 orders by Dec13; scale `...8146` boost to RM10 if orders continue; watch 3rd boost RM30 by Dec15. Other-session dirt in tree NOT mine — do not stage.
+
+## Checkpoint 76 — 02 Dec 2026 (Dr Samhan @tarixbydrsamhan1 full-account diagnosis + VV 1883340078857570 verified + 48h nudge + calendar; no code, UNCOMMITTED)
+
+**Headspace.** Owner asked why views so slow for Dr Samhan marketing account, then iterated fast: suspend notice -> use VOL2, browser tabs, duplicate explainer, TTAM feeder why, LIVE GMV Max how, screenshot Official-block, new VV campaign. Mood: show-me-live, MYT morning. I stayed read-only + MCP reads + browser adopt/read, no writes except automation + calendar on explicit go.
+
+**What shipped (no code, no deploy):**
+- Diagnosis: 10.3K followers / 33.9K likes / no bio; Latest 3-10 views vs Popular 748K; Affiliate 54 videos avg 23 views 0.37%; TARIX 1881270931829810 ROI 7-9 but this account only ~331 impr (NOT_DELIVERING/LEARNING/IN_QUEUE) vs Ereesya 1724; Affiliate 30d GMV RM100-1K 2 orders. Root: duplicate Tarix script x8 + thin spread 2.3 impr/post.
+- GMV Max Creatives tab (filter tarixbydrsamhan1, 24 Nov-01 Dec): Total 105.98 MYR / 2 orders / 46.12 cost / ROI 2.30 / 2192 impr. Winners 7713444907200924936 ROI 19.77 + 7713439028036586759 ROI 17.91.
+- Identity: tarixbydrsamhan1 43fa5265-9489-549d-923d-8324a38721c9 product true / live false; Official-account block confirmed via screenshot (LIVE GMV Max ineligible).
+- Owner created VV 1883340078857570 (VIDEO_VIEWS/ENGAGED_VIEW, RM20, MY) + adgroup 1883340245314594 (CPV 0.05) + 5 ads verified via ad_get (2 proven + 3 testers, all BC_AUTH_TT ENABLE/DELIVERY_OK).
+- Reminder: automation aut_230e52747001rtDJ6Ex5Sy9KPH at 03 Dec 17:17 MYT (spend>RM8 + 0 engaged_view = KILL draft, top 2 rate feed TARIX) + Eymdvz x work calendar event b580094ad11c474890e2deeb88a44706 same slot.
+
+**Bugs + lessons**
+1. Adopted user tab then page.goto navigated it away — restored via goto back + session_reset. Lesson: read user tabs with evaluate only; open agent tabs via new session for TikTok profile checks, never goto on adopted session.
+2. UI has no app_name/tiktok_item_id columns — API ad_get is the resolver, not Customize Columns. Lesson: ask for Ad IDs only, map via API.
+3. adgroup_create via MCP IN_ROLL_OUT till Dec — manual create in Ads Manager is the path. Lesson: probe reads green, writes gated; say so upfront.
+
+**Open (owner):** watch VV 48h (engaged_view); keep top 2 to GMV Max; decide Official vs Marketing for LIVE (A: keep Official PRODUCT-only + run LIVE via sembangsihat/info-sihat live:true, B: demote to Marketing to unlock live:true). Do not stage other-session dirt.
 
 ## Checkpoint 74 — 30 Nov 2026 (/accounts ad-group drill restored after merge loss; 1 deploy, tsc clean, UNCOMMITTED)
 

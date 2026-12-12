@@ -4,6 +4,12 @@ Repo-wide release record, newest first, in plain words. One line per shipped
 release per folder — detail lives in each folder's own changelog/plan (linked).
 Rule: whoever ships a folder release adds one line here the same session.
 
+## 12 Dec 2026
+
+- `gmvmax-auto` /catalog refresh + @ prefix toggles (editable campaign/product IDs with product relink, Product GMV Max Campaigns table + headers + campaign dropdown, collapsed Archived section; three independent display-only @ toggles on accounts table / live preview / live board; B156–B158) — tsc clean, undeployed, uncommitted
+  -> `2-gmvmax/gmvmax-auto/CHANGELOG.md`
+- TikTok event seeding guide + Tarix 10 Dec campaign closeout (11.99M gross impressions, RM15,668.90; campaigns disabled) -> `1-knowledge/tiktok-strategy/docs/event-seeding-campaign-guide.md`
+
 ## 08 Dec 2026
 
 - `tiktok-live/recorder` v1.2: account username in panel/folder/CSVs, plus

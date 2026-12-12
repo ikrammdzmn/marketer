@@ -493,3 +493,31 @@ Unique discoveries this window:
     explicit question and each build was verified on live surfaces.
     _Lesson: keep that rhythm; never let plan-mode advice drift into
     uncommitted code without a `go`._
+
+## Window 2026-11-30 — scheduler 3x daily + /schedule status page + shutdown repair
+
+Vibe: same one-word owner ("how", "add it will run 3 time, one more at
+5pm", "ok go", "ok good, wrap up"). Two Plan-mode interludes; the second
+"go" fired while still in Plan mode, so it got a switch-agent notice
+before building. All verification on live surfaces (scratch-port smoke
++ live curl), short replies held.
+
+What shipped (all UNCOMMITTED, localhost only): dashboard `/api/schedule`
+(schtasks detail + boot time + power config + log tail) + Tailwind
+`/schedule` page (task table w/ Ready badges, 3 cards, dark log box,
+60s refresh) + `Sync status` header link + autostart (Startup .cmd
+fallback). Scheduler itself lives in `sync/` (see its DEV_NOTES).
+
+Bugs + lessons (sequence continues at 31):
+31. **schtasks LIST lies about quoting.** A wrapped action line showed a
+    phantom leading space + trailing backslash; the REAL fault (missing
+    closing quote) only showed in `/query /xml`. Lesson: never diagnose a
+    task action from LIST output - always pull the XML.
+32. **PS 5.1 + UTF-8 em-dash = 7 parse errors.** 5.1 reads BOM-less .ps1
+    as ANSI, so e2 80 94 bytes became control chars and split a string
+    literal. Lesson: scheduled .ps1 files stay pure ASCII, always - and
+    when ParseFile reports cluster at one line, suspect encoding first.
+33. **Stale 8080 process serves the old page.** After the restyle the live
+    URL still returned the old markup - a previous dashboard python.exe
+    still held the port. Lesson: kill ALL matching procs, start one
+    fresh, curl the live page for the new marker (Tailwind string).
