@@ -2,7 +2,28 @@
 
 Latest: Checkpoint 1 — 05 Dec 2026.
 
-## Checkpoint 1 — 05 Dec 2026 (BC true-only + 3 BC2 tests logged, verdict due 08 Dec)
+## Checkpoint 2 — 12 Dec 2026 (BC2 verdict landed, 1 scale / 1 keep / 1 pause)
+
+Headspace: short verification session. Owner asked "so?" and "ok" — terse, decisive. No new probes, just read the verdict and locked the call. Mood: done, move on.
+
+What shipped (uncommitted this session):
+- `brand-consideration-analysis.html`: B2 rows 5-7 updated to 08 Nov–12 Dec verdict (30d + 7d). Row 5 `7670381012559367442` Performing/Watch → scale candidate; row 6 `7651111985546939656` pause + re-cut; row 7 `7649317168739339527` Performing keep.
+- Committed + pushed `37a8df7` to main.
+
+Verdict numbers:
+- 7670381012559367442: Spend 603.85, Cost 0.04, 30d hold 7.86% / 7d 14.81% — scale +20-25%/24h.
+- 7649317168739339527: Spend 58.26, Cost 0.06, 30d hold 13.36% / 7d 20.40% — keep.
+- 7651111985546939656: Spend 61.76, Cost 0.05, 30d hold 4.70% / 7d 5.99% — pause in place, re-cut hook.
+- Controls 7658940817263824146 6.60% / 7689026220369005832 6.35% still fatigue.
+
+Open threads:
+- Scale 7670381012559367442 +20-25%/24h; pause 7651111985546939656 in place, no new adgroup.
+- Re-cut 7651111985546939656 hook — problem-first opening like 7670381012559367442.
+- Keep controls running 7 more days, then pause if 6s stays under 12%.
+- `audience-catalog.md` still says Not pushed vs live shared=true — dated snapshot still open.
+- Other dirty work in tree left untouched by request.
+
+Note: uncommitted dirty files in repo are pre-existing session work outside brand-consideration; not touched this session.
 
 Headspace: fast owner-driven loop, Malay + English mixed. Owner excluded MOFU campaign mid-stream, pushed TTMS brand-insight screenshots, then outsourced big CSV to another AI and wanted only findings back. Mood is build-test-learn, trusts screenshots over claims. Next-you: keep UI terms only, never mix MOFU back in, gate Spend>=RM50 always, 12% 6s bar for fatigue.
 
