@@ -541,6 +541,61 @@ def upsert_products(con, day, imp_by_id, dry_run):
     return n
 
 
+def image_alive(url, timeout=10):
+    """HEAD a signed product image URL. False only on 403/404/410 (expired
+    or gone); 405 or a network error is unknown -> keep it (never null on a
+    blip)."""
+    try:
+        req = urllib.request.Request(str(url), method="HEAD")
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status < 400
+    except Exception as e:
+        return getattr(e, "code", None) not in (403, 404, 410)
+
+
+def sweep_images(con, creds, deadline, max_check=50, max_refresh=10):
+    """Round-robin thumbnail maintenance: product image URLs are signed and
+    expire. Oldest-synced video-days first: HEAD each stored URL, count dead,
+    and re-pull up to max_refresh so the writer stores a fresh URL (synced_at
+    then rotates them to the back). Returns (checked, dead, refreshed)."""
+    try:
+        with con.cursor() as cur:
+            cur.execute(
+                "SELECT video_id, date, MAX(image_url)"
+                " FROM creative.video_product_day WHERE image_url IS NOT NULL"
+                " GROUP BY video_id, date"
+                " ORDER BY MIN(synced_at) ASC NULLS FIRST, date ASC LIMIT %s",
+                (max_check,))
+            rows = cur.fetchall()
+    except Exception as e:
+        LOG.warning("image sweep skipped (%s)", e)
+        return (0, 0, 0)
+    checked = dead = refreshed = 0
+    for vid, day, url in rows:
+        if time.time() > deadline:
+            break
+        checked += 1
+        if image_alive(url):
+            continue
+        dead += 1
+        if refreshed >= max_refresh:
+            continue
+        ds = day.isoformat() if hasattr(day, "isoformat") else str(day)
+        nxt = (datetime.date.fromisoformat(ds) + datetime.timedelta(days=1)).isoformat()
+        try:
+            got = fetch_imp(vid, ds, nxt, creds)
+        except Exception as e:
+            LOG.warning("image re-pull miss %s %s: %s", vid, ds, e)
+            continue
+        try:
+            if upsert_products(con, ds, {vid: got}, False):
+                refreshed += 1
+        except Exception as e:
+            LOG.warning("image re-pull write %s %s: %s", vid, ds, e)
+    LOG.info("image sweep: checked=%d dead=%d refreshed=%d", checked, dead, refreshed)
+    return (checked, dead, refreshed)
+
+
 def send_tg(text):
     token = load_secret("TELEGRAM_BOT_TOKEN")
     chat = load_secret("TELEGRAM_CHAT_ID")
@@ -676,10 +731,14 @@ def main():
         tot_vids += n
         LOG.info("OK %s videos=%d imp_filled=%d (pages n/a)", day, n,
                  sum(1 for v in imp_by_id.values() if v[0] is not None))
+    img = (0, 0, 0)
+    if not a.dry_run:
+        img = sweep_images(con, creds, deadline)
     dt = (time.time() - t0) / 60
     summary = (f"seller-backfill {'DRY' if a.dry_run else a.db}: {ok_days} day(s) ok,"
                f" {fail_days} failed, {tot_vids} video-days, {tot_imp} imp calls,"
-               f" {dt:.1f} min")
+               + (f" img {img[0]} checked/{img[1]} dead/{img[2]} refreshed," if img[0] else "")
+               + f" {dt:.1f} min")
     if fail_days or ok_days == 0:
         LOG.error("%s%s", summary, f" | {'; '.join(fails[:5])}" if fails else "")
     else:

@@ -80,6 +80,16 @@ function ProductDot({ p }: { p: any }) {
   );
 }
 
+// Small dismissible filter chip (client-side filters).
+function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-zinc-300">
+      {label}
+      <button onClick={onClear} title="Clear filter" className="text-zinc-500 hover:text-zinc-200">×</button>
+    </span>
+  );
+}
+
 export default function SellerCreativePage() {
   const todayMYT = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
   const shiftMYT = (iso: string, k: number) =>
@@ -105,6 +115,11 @@ export default function SellerCreativePage() {
   const [cls, setCls] = useState("all");
   const [product, setProduct] = useState("all");
   const [productOpts, setProductOpts] = useState<any[]>([]);
+  const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [prodOpen, setProdOpen] = useState(false);
+  const [prodAll, setProdAll] = useState(false);
   const [sort, setSort] = useState("gmv");
   const [calOpen, setCalOpen] = useState(false);
   const [calPos, setCalPos] = useState<{ top: number; left: number } | null>(null);
@@ -126,13 +141,17 @@ export default function SellerCreativePage() {
   useEffect(() => () => clearProgClose(), []);
   // DB-first auto-load on open (cheap Neon read, same as Fetch; TikTok
   // pull stays manual via Sync). Runs once with the default past-7d range.
+  // Load once on open. Class/Product are applied to the loaded rows
+  // client-side (like the status filter) so changing them never refetches;
+  // Fetch rows is the explicit way to re-query with server filters.
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Product picker options follow range + class (045; empty pre-migration).
+  // Product picker options follow the range only (class is a client-side
+  // filter on the loaded rows, so changing it must not trigger any fetch).
   useEffect(() => {
-    fetch(`/api/seller-creative/products?startDate=${start}&endDate=${end}&accountClass=${cls}`)
+    fetch(`/api/seller-creative/products?startDate=${start}&endDate=${end}&accountClass=all`)
       .then((x) => x.json())
       .then((d) => {
         const list = Array.isArray(d.products) ? d.products : [];
@@ -141,7 +160,26 @@ export default function SellerCreativePage() {
       })
       .catch(() => setProductOpts([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [start, end, cls]);
+  }, [start, end]);
+  async function copyText(t: string) {
+    try {
+      await navigator.clipboard.writeText(t);
+      toast("Post ID copied", "ok");
+    } catch {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = t;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        toast("Post ID copied", "ok");
+      } catch {
+        toast("Copy failed", "err");
+      }
+    }
+  }
+
   function finishProg(t0: number, total: number, okCount: number, failed: string[]) {
     const doneCount = okCount + failed.length;
     const elapsedDone = Math.max(0, Math.round((Date.now() - t0) / 1000));
@@ -150,8 +188,10 @@ export default function SellerCreativePage() {
     fetchCloseTimer.current = setTimeout(() => { setFetchProg(null); fetchCloseTimer.current = null; }, 10000);
   }
 
-  async function load() {
+  async function load(ov?: { search?: string }) {
     if (fetching) return;
+    const q = ov?.search ?? search;
+    const ids = q.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
     setFetching(true);
     setMsg("");
     const t0 = Date.now();
@@ -160,7 +200,7 @@ export default function SellerCreativePage() {
     setFetchProg({ total: 1, done: 0, label: rangeLabel(start, end), failed: [], startedAt: t0 });
     try {
       const r = await fetch(
-        `/api/seller-creative/overview?startDate=${start}&endDate=${end}&accountClass=${cls}&product=${encodeURIComponent(product === "all" ? "" : product)}&sort=${sort}&limit=100`
+        `/api/seller-creative/overview?startDate=${start}&endDate=${end}&accountClass=${cls}&product=${encodeURIComponent(product === "all" ? "" : product)}&videoIds=${encodeURIComponent(ids.join(","))}&sort=${sort}&limit=100`
       ).then((x) => x.json());
       if (r.error) {
         setMsg(r.error);
@@ -173,7 +213,13 @@ export default function SellerCreativePage() {
       setTopAccounts(r.topAccounts ?? {});
       setRuleNote(r.rule?.note ?? "");
       setSplit(r.split ?? null);
-      if ((r.rows ?? []).length === 0) setMsg("No organic rows cached for this range yet — press Sync from Shop.");
+      if ((r.rows ?? []).length === 0) setMsg(
+        ids.length
+          ? `No video matches ${ids.length > 1 ? `${ids.length} pasted post IDs` : `post ID ${ids[0]}`} in this range.`
+          : product !== "all" || cls !== "all"
+            ? "No video matches the current Class/Product filter in this range."
+            : "No organic rows cached for this range yet — press Sync from Shop."
+      );
       else setMsg(`${r.rows.length} videos.`);
       finishProg(t0, 1, 1, []);
     } catch (e) {
@@ -432,16 +478,28 @@ export default function SellerCreativePage() {
       .then((x) => x.json()).then((d) => { if (!d.error) setTop30(d); }).catch(() => {});
   }, [anData]);
 
-  // Top-5 (Claude parity: single GMV-sorted list, no metric sub-tabs —
-  // those belong to the Product GMV Max tab).
-  const topBase: any[] = statusF === "all" ? rows : rows.filter((r: any) => r.status === statusF);
+  // Class/Product filter the loaded rows instantly (UI-only, no refetch) —
+  // same feel as the status filter. The server params still ride along on the
+  // next explicit Fetch rows, so totals there are exact.
+  // Class filter is hierarchical: Affiliate includes Top Affiliate (a top is
+  // still an affiliate); Inactive stays its own group. Exact class badges on
+  // rows are unchanged.
+  const rowCls = (r: any) => String(r.account_class ?? "affiliate");
+  const clsMatch = (c: string) =>
+    cls === "all" || (cls === "affiliate" ? c === "affiliate" || c === "top_affiliate" : c === cls);
+  const uiRows: any[] = rows.filter((r: any) =>
+    clsMatch(rowCls(r)) &&
+    (product === "all" || (r.products ?? []).some((p: any) => String(p.id) === product))
+  );
+  const hasUiFilter = !!search.trim() || cls !== "all" || product !== "all";
+  const topBase: any[] = statusF === "all" ? uiRows : uiRows.filter((r: any) => r.status === statusF);
   const num = (v: unknown) => Number(v ?? 0);
   const byGmv = [...topBase].filter((r: any) => num(r.gmv) > 0).sort((a: any, b: any) => num(b.gmv) - num(a.gmv));
-  const curList = top30 ? (top30.rows ?? []).slice(0, 5) : byGmv.slice(0, 5);
+  const curList = !hasUiFilter && top30 ? (top30.rows ?? []).slice(0, 5) : byGmv.slice(0, 5);
   const shownList = curList;
   const metricLabel = "Gross Revenue";
   const topGmvSum = curList.reduce((s: number, r: any) => s + num(r.gmv), 0);
-  const totGmv = top30 ? num(top30.totals?.gmv) : num(totals?.gmv);
+  const totGmv = !search && top30 ? num(top30.totals?.gmv) : num(totals?.gmv);
   const sharePct = totGmv > 0 ? (topGmvSum / totGmv) * 100 : NaN;
   // Group benchmarks for Kenapa kuat (same filtered set as the list).
   const sOrd1kAvg = (() => { const v = topBase.filter((r: any) => Number(r.views) > 0).map((r: any) => Number(r.order_per_1k ?? NaN)).filter((x) => Number.isFinite(x)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; })();
@@ -513,6 +571,36 @@ export default function SellerCreativePage() {
               })}
             </div>
           )}
+          {/* Product-level census (045/046): aggregated server-side by
+              /api/seller-creative/products, never summed from display rows
+              (B117). Collapsed by default so the toolbar stays put. */}
+          {productOpts.length > 0 && (
+            <div className="mb-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-2 py-1.5 text-[12px]">
+              <button onClick={() => setProdOpen((v) => !v)} aria-expanded={prodOpen} className="font-medium text-zinc-200">
+                Per produk ({productOpts.length}) {prodOpen ? "▴" : "▾"}
+                <span className="ml-2 font-normal text-zinc-500">GMV/imp setiap produk, bukan GMV video</span>
+              </button>
+              {prodOpen && (
+                <div className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {(prodAll ? productOpts : productOpts.slice(0, 8)).map((p: any) => (
+                    <div key={p.id} className="rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1.5">
+                      <div className="flex items-center gap-1">
+                        <ProductDot p={p} />
+                        <span className="truncate font-medium text-zinc-200" title={pFull(p)}>{pShort(p)}</span>
+                      </div>
+                      <div className="text-zinc-400 tabular-nums">{f0(num(p.videos))} videos · imp {p.imp === null || p.imp === undefined ? "—" : f0(num(p.imp))} · klik {p.clicks === null || p.clicks === undefined ? "—" : f0(num(p.clicks))}</div>
+                      <div className="text-zinc-400 tabular-nums">MYR {f2(num(p.gmv))} · {p.units === null || p.units === undefined ? "—" : f0(num(p.units))} unit</div>
+                    </div>
+                  ))}
+                  {!prodAll && productOpts.length > 8 && (
+                    <button onClick={() => setProdAll(true)} className="rounded-lg border border-dashed border-zinc-700 px-2 py-1.5 text-zinc-400 hover:bg-zinc-800">
+                      +{productOpts.length - 8} lagi ▾
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px]">
             <button ref={rangeBtnRef} onClick={() => {
               if (!calOpen && rangeBtnRef.current) {
@@ -521,25 +609,12 @@ export default function SellerCreativePage() {
               }
               setCalOpen((v) => !v);
             }} className="rounded bg-zinc-900 px-2 py-1">{rangeLabel(start, end)} 📅</button>
-            <button onClick={load} disabled={fetching || syncing} className="inline-flex items-center gap-2 rounded border border-zinc-700 px-3 py-1 hover:bg-zinc-800 disabled:opacity-50">
-              {fetching ? (<><Spin />Fetching…</>) : "Fetch rows"}
-            </button>
             <button onClick={sync} disabled={syncing || fetching} className="inline-flex items-center gap-2 rounded bg-emerald-700 px-3 py-1 hover:bg-emerald-600 disabled:opacity-50">
               {syncing ? (<><Spin className="h-3 w-3 border-white/60 border-t-transparent" />Syncing…</>) : "Sync from Shop"}
             </button>
-            <button onClick={() => fillImp(false)} disabled={syncing || fetching} title="Fill product views/clicks + per-product rows for big and selling videos (slow TikTok leg, runs in small batches)" className="inline-flex items-center gap-2 rounded border border-zinc-700 px-3 py-1 hover:bg-zinc-800 disabled:opacity-50">
-              Fill product views
+            <button onClick={() => load()} disabled={fetching || syncing} title="Reload rows from DB" className="inline-flex items-center rounded border border-zinc-700 px-2.5 py-1 hover:bg-zinc-800 disabled:opacity-50">
+              {fetching ? <Spin /> : "↻"}
             </button>
-            <button onClick={() => fillImp(true)} disabled={syncing || fetching} title="Re-pull product views older than 3 days (impressions keep growing after the first fill)" className="inline-flex items-center gap-2 rounded border border-zinc-700 px-3 py-1 hover:bg-zinc-800 disabled:opacity-50">
-              Refresh views
-            </button>
-            <select value={cls} onChange={(e) => setCls(e.target.value)} title="Account class (from /accounts mapping)" className="max-w-48 rounded bg-zinc-900 px-2 py-1">
-              <option value="all">Class: All</option>
-              <option value="internal">Internal</option>
-              <option value="top_affiliate">Top Affiliate</option>
-              <option value="affiliate">Affiliate</option>
-              <option value="inactive">Inactive</option>
-            </select>
             <select value={product} onChange={(e) => setProduct(e.target.value)} title="Attached product (from products/performance; a video can carry several)" className="max-w-64 rounded bg-zinc-900 px-2 py-1">
               <option value="all">Product: All</option>
               {productOpts.map((p: any) => (
@@ -548,11 +623,46 @@ export default function SellerCreativePage() {
                 </option>
               ))}
             </select>
-            <select value={sort} onChange={(e) => setSort(e.target.value)} className="max-w-48 rounded bg-zinc-900 px-2 py-1">
-              <option value="gmv">Sort: GMV</option>
-              <option value="views">Sort: Views</option>
-              <option value="orders">Sort: Orders</option>
-            </select>
+            {/* Post ID search: collapsed trigger; the multiline editor floats
+                above the row so the toolbar never changes height. */}
+            <div className="relative">
+              <button
+                onClick={() => setSearchOpen((v) => !v)}
+                title="Search by post ID(s) — one per line, prefix ok"
+                aria-expanded={searchOpen}
+                className={`flex w-44 items-center gap-1 rounded bg-zinc-900 px-2 py-1 text-left font-mono text-[11px] ${search ? "text-zinc-200" : "text-zinc-500"}`}
+              >
+                <span className="truncate">{search ? search.split(/[\s,;]+/).filter(Boolean)[0] : "Post IDs…"}</span>
+                {search.trim() && (
+                  <span className="ml-auto shrink-0 text-[10px] text-zinc-500">{search.split(/[\s,;]+/).filter(Boolean).length} id</span>
+                )}
+              </button>
+              {searchOpen && (
+                <>
+                  <div className="fixed inset-0 z-20" onClick={() => setSearchOpen(false)} />
+                  <div className="absolute left-0 top-full z-30 mt-1 w-80 rounded-xl border border-zinc-700 bg-zinc-950 p-2 shadow-xl">
+                    <textarea
+                      autoFocus
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setSearchOpen(false);
+                        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); setSearchOpen(false); load(); }
+                      }}
+                      rows={5}
+                      placeholder={"Post IDs…\none per line (prefix ok)"}
+                      className="w-full resize-y rounded bg-zinc-900 px-2 py-1 font-mono text-[11px]"
+                    />
+                    <div className="mt-1 flex items-center gap-2 text-[11px] text-zinc-500">
+                      <span>{search.split(/[\s,;]+/).filter(Boolean).length} id</span>
+                      <span className="flex-1" />
+                      <button onClick={() => setSearch("")} className="rounded border border-zinc-700 px-2 py-0.5 hover:bg-zinc-800">Clear</button>
+                      <button onClick={() => { setSearchOpen(false); load(); }} className="rounded bg-emerald-700 px-2 py-0.5 hover:bg-emerald-600">Search</button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
             <select value={statusF} onChange={(e) => setStatusF(e.target.value)} title="Status verdict (phase 1 rule)" className="max-w-48 rounded bg-zinc-900 px-2 py-1">
               <option value="all">Status: Semua</option>
               <option value="Winner">Winner</option>
@@ -560,11 +670,43 @@ export default function SellerCreativePage() {
               <option value="Sampel kecil">Sampel kecil</option>
               <option value="Tiada jualan">Tiada jualan</option>
             </select>
-            <button onClick={probe} disabled={probing} className="rounded-lg border border-zinc-700 px-3 py-1 hover:bg-zinc-800 disabled:opacity-50">
-              {probing ? "Probing…" : "Probe Shop API"}
+            <button onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen} title="Data ops + debug" className={`rounded border px-3 py-1 hover:bg-zinc-800 ${moreOpen || cls !== "all" || sort !== "gmv" ? "border-zinc-500 text-zinc-200" : "border-zinc-700"}`}>
+              More {moreOpen ? "▴" : "▾"}{(cls !== "all" || sort !== "gmv") ? " •" : ""}
             </button>
             <span className="text-zinc-500">{msg}</span>
+            {moreOpen && (
+              <div className="flex w-full flex-wrap items-center gap-2 border-t border-zinc-800 pt-2">
+                <select value={cls} onChange={(e) => setCls(e.target.value)} title="Account class (from /accounts mapping)" className="max-w-48 rounded bg-zinc-900 px-2 py-1">
+                  <option value="all">Class: All</option>
+                  <option value="internal">Internal</option>
+                  <option value="top_affiliate">Top Affiliate</option>
+                  <option value="affiliate">Affiliate</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+                <select value={sort} onChange={(e) => setSort(e.target.value)} className="max-w-48 rounded bg-zinc-900 px-2 py-1">
+                  <option value="gmv">Sort: GMV</option>
+                  <option value="views">Sort: Views</option>
+                  <option value="orders">Sort: Orders</option>
+                </select>
+                <button onClick={() => fillImp(false)} disabled={syncing || fetching} title="Fill product views/clicks + per-product rows for big and selling videos (slow TikTok leg, runs in small batches)" className="inline-flex items-center gap-2 rounded border border-zinc-700 px-3 py-1 hover:bg-zinc-800 disabled:opacity-50">
+                  Fill product views
+                </button>
+                <button onClick={() => fillImp(true)} disabled={syncing || fetching} title="Re-pull product views older than 3 days (impressions keep growing after the first fill)" className="inline-flex items-center gap-2 rounded border border-zinc-700 px-3 py-1 hover:bg-zinc-800 disabled:opacity-50">
+                  Refresh views
+                </button>
+                <button onClick={probe} disabled={probing} className="rounded-lg border border-zinc-700 px-3 py-1 hover:bg-zinc-800 disabled:opacity-50">
+                  {probing ? "Probing…" : "Probe Shop API"}
+                </button>
+              </div>
+            )}
           </div>
+          {(cls !== "all" || product !== "all" || statusF !== "all") && (
+            <div className="mb-2 flex flex-wrap items-center gap-1 text-[11px]">
+              {cls !== "all" && <FilterChip label={`Class: ${cls === "top_affiliate" ? "Top Affiliate" : cls === "affiliate" ? "Affiliate (+Top)" : cls}`} onClear={() => setCls("all")} />}
+              {product !== "all" && <FilterChip label={`Product: ${pShort(productOpts.find((x: any) => x.id === product) ?? { id: product }).slice(0, 32)}`} onClear={() => setProduct("all")} />}
+              {statusF !== "all" && <FilterChip label={`Status: ${statusF}`} onClear={() => setStatusF("all")} />}
+            </div>
+          )}
           <p className="mb-2 text-[11px] text-zinc-500">Shop organic lags ~2d — today/yesterday usually return 0 rows. Probe shows <span className="font-mono">latestAvailable</span>; Sync that day or older.</p>
           {calOpen && (
             <DateRangePicker
@@ -617,7 +759,10 @@ export default function SellerCreativePage() {
                       </button>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-medium text-zinc-100" title={r.caption ?? r.video_id}>{(r.caption ?? "").slice(0, 90) || r.video_id}</div>
-                        <div className="font-mono text-[10px] text-zinc-600" title={r.video_id}>{r.video_id}</div>
+                        <div className="flex items-center gap-1 font-mono text-[10px] text-zinc-600" title={r.video_id}>
+                          <span>{r.video_id}</span>
+                          <button onClick={(e) => { e.stopPropagation(); copyText(String(r.video_id)); }} title="Copy post ID" className="rounded px-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">⧉</button>
+                        </div>
                         <div className="text-[11px] text-zinc-500">{r.username ?? "—"} · dipost {posted}</div>
                       </div>
                       <span className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium sm:inline ${r.account_class === "internal" ? "bg-sky-900 text-sky-200" : r.account_class === "top_affiliate" ? "bg-amber-900 text-amber-200" : r.account_class === "inactive" ? "bg-zinc-900 text-zinc-500" : "bg-zinc-800 text-zinc-300"}`}>{r.account_class === "top_affiliate" ? "Top Affiliate" : r.account_class ?? "affiliate"}</span>
@@ -733,7 +878,7 @@ export default function SellerCreativePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(statusF === "all" ? rows : rows.filter((r: any) => r.status === statusF)).map((r: any) => (
+                  {(statusF === "all" ? uiRows : uiRows.filter((r: any) => r.status === statusF)).map((r: any) => (
                     <Fragment key={r.video_id}>
                     <tr onClick={() => setOpenId(openId === r.video_id ? null : r.video_id)} className="cursor-pointer border-b border-zinc-800/60 hover:bg-zinc-900/60">
                       <td className="max-w-56 truncate px-2 py-1.5" title={`${r.caption ?? ""}\n${r.video_id}`}>
@@ -741,7 +886,10 @@ export default function SellerCreativePage() {
                           {(r.caption ?? "").slice(0, 40) || r.video_id}
                         </a>
                         <div className="text-[10px] text-zinc-500">{postedAge(r.posted_api ?? r.posted_from_id) !== "—" ? `${postedAge(r.posted_api ?? r.posted_from_id)} old` : "age unknown"}</div>
-                        <div className="font-mono text-[10px] text-zinc-600">{r.video_id}</div>
+                        <div className="flex items-center gap-1 font-mono text-[10px] text-zinc-600">
+                          <span>{r.video_id}</span>
+                          <button onClick={(e) => { e.stopPropagation(); copyText(String(r.video_id)); }} title="Copy post ID" className="rounded px-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">⧉</button>
+                        </div>
                         {r.products?.length ? (
                           <div className="mt-0.5 flex items-center gap-0.5">
                             {r.products.slice(0, 3).map((p: any) => <ProductDot key={p.id} p={p} />)}
@@ -813,6 +961,9 @@ export default function SellerCreativePage() {
                     )}
                     </Fragment>
                   ))}
+                  {uiRows.length === 0 && (
+                    <tr><td colSpan={15} className="px-2 py-2 text-[12px] text-zinc-500">Tiada video sepadan dengan penapis semasa.</td></tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -946,7 +1097,10 @@ export default function SellerCreativePage() {
                       </button>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-medium text-zinc-100" title={r.caption ?? r.video_id}>{(r.caption ?? "").slice(0, 90) || r.video_id}</div>
-                        <div className="font-mono text-[10px] text-zinc-600" title={r.video_id}>{r.video_id}</div>
+                        <div className="flex items-center gap-1 font-mono text-[10px] text-zinc-600" title={r.video_id}>
+                          <span>{r.video_id}</span>
+                          <button onClick={(e) => { e.stopPropagation(); copyText(String(r.video_id)); }} title="Copy post ID" className="rounded px-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">⧉</button>
+                        </div>
                         <div className="text-[11px] text-zinc-500">{r.username ?? "—"} · dipost {posted}{x.age !== null ? ` (${x.age} hari)` : ""}</div>
                       </div>
                       <span className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium sm:inline ${kuat ? "bg-emerald-400 text-zinc-900" : "bg-emerald-900 text-emerald-200"}`}>{x.st}</span>

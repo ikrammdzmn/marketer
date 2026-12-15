@@ -21,6 +21,23 @@ async function hasCatalogShort(): Promise<boolean> {
   return shortCol;
 }
 
+// 046 lands the thumbnail; same cached check so a pre-046 DB still answers.
+let imgCol: boolean | null = null;
+async function hasProductImage(): Promise<boolean> {
+  if (imgCol !== null) return imgCol;
+  try {
+    const r = await query(
+      `SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'creative' AND table_name = 'video_product_day'
+         AND column_name = 'image_url' LIMIT 1`
+    );
+    imgCol = r.rows.length > 0;
+  } catch {
+    imgCol = false;
+  }
+  return imgCol;
+}
+
 // GET /api/seller-creative/products?startDate=&endDate=&accountClass=
 // Picker options for the Seller tab: distinct products attached to creatives
 // in the range, with video count + GMV of those videos (045). Fail-open:
@@ -37,12 +54,15 @@ export async function GET(request: Request) {
   const cls = ["internal", "top_affiliate", "affiliate", "inactive"].includes(accountClass) ? accountClass : "all";
   try {
     const withShort = await hasCatalogShort();
+    const withImg = await hasProductImage();
     const r = await query(
       `SELECT p.product_id AS id, MAX(p.product_name) AS name,
               MAX(NULLIF(cp.name,'')) AS catalog_name,
               ${withShort ? "MAX(NULLIF(cp.short_name,'')) AS short_name," : "NULL AS short_name,"}
+              ${withImg ? "MAX(p.image_url) AS image_url," : "NULL AS image_url,"}
               COUNT(DISTINCT p.video_id)::int AS videos,
-              SUM(COALESCE(p.gmv,0)) AS gmv
+              SUM(p.imp) AS imp, SUM(p.clicks) AS clicks,
+              SUM(COALESCE(p.gmv,0)) AS gmv, SUM(p.units) AS units
        FROM creative.video_product_day p
        LEFT JOIN creative.video_meta m ON m.video_id = p.video_id
        LEFT JOIN creative.catalog_products cp ON cp.product_id = p.product_id

@@ -78,15 +78,17 @@ Never compare across pull times (intraday restatement).
   (not `video_id`); money is `{amount, currency}` objects (unwrap `.amount`
   or every sale reads 0); metadata rides the same rows — `username`,
   `title`→caption, `video_post_time` (`YYYY-MM-DD HH:mm:ss`, zoneless =
-  MYT), `duration`, `hash_tags[]`, `products[{id,name}]`.
+  MYT), `duration`, `hash_tags[]`, `products[{id,name}]` (primary only).
 - `GET /analytics/202509/shop_videos/{id}/products/performance` returns
-  one row PER PRODUCT (`{products: [{product_impressions,
-  product_clicks, ...}]}`) — SUM across the array for video-day imp/clicks.
-  CAUTION (02 Dec 2026 live probe): both `{video_id}` sub-paths
-  (`/performance` and `/products/performance`) answer 36009009 Invalid
-  path with the Analytics-app token while the listing stays green on the
-  same creds — treat the per-video family as unreachable until a green
-  probe says otherwise; targeted fills must ride the listing sweep.
+  one row PER PRODUCT (verified green 13 Dec 2026 with the Analytics-app
+  creds): `products[{id, name, product_impressions, product_clicks,
+  gmv{amount}, units_sold, product_image.thumb_uri}]` — SUM the array for
+  video-day imp/clicks, keep it for product attribution. The listing
+  `products[]` is PRIMARY-ONLY (1 there vs 3 real on one video) — never
+  use it as the attached-product list. Impressions keep growing after the
+  first pull (13 stored vs 48 live on a sample) → always keep a refresh
+  path, never treat a stored snapshot as final. (02 Dec probe saw 36009009
+  on the same sub-paths; access is back, re-probe before assuming.)
 - Date columns differ by schema: `creative.video_day_organic.date` is DATE,
   `creative.daily_rows.date` is TEXT — never share an uncast `$n` across
   the boundary (`::date` / `::text` per use).

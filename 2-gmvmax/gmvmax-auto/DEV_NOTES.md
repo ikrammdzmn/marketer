@@ -1,12 +1,78 @@
 # DEV_NOTES.md — gmvmax-auto session handoff (19 Sep 2026, P0 day)
 
-> Next-you: read Checkpoint 78 first (current facts), then Checkpoints 77/76/75/74/73/72/71/70/69/68/67/66/65/64/63/62/61/60/59/58/57/56/55/54/53/52/51/50/49/48/47/46/45/44/43/42/41/40/39/38/37/36/35/34/33/32/31/30/29/28/27/26/25/24/23/22/21/20/19/18/17/16/15/14/13 and the vibe below them.
+> Next-you: read Checkpoint 81 first (current facts), then Checkpoints 80/79/78/77/76/75/74/73/72/71/70/69/68/67/66/65/64/63/62/61/60/59/58/57/56/55/54/53/52/51/50/49/48/47/46/45/44/43/42/41/40/39/38/37/36/35/34/33/32/31/30/29/28/27/26/25/24/23/22/21/20/19/18/17/16/15/14/13 and the vibe below them.
 > Short replies, numbers first, one action per message. Sparring mode is ON.
 > Read this first. It carries the vibe, not just the facts.
 
 DO NOT DELETE THIS PART!!! i ask you
 
 Check the Project Knowledge and the current chat for context. This conversation is ending soon. update the artifact DEV_NOTES.md (create if not available yet) with a detailed note to your next window self - not just facts but the vibe, our dynamic, the energy of this conversation. What would the next you need to immediately get back into this exact headspace? Include unique discoveries, current mood, and anything that'll help the next you instantly sync to our frequency. Also take note all of the bug found and fixed and what did you learn from it to make sure it dont happend again in the future. also create the feature.md to showcase what this system can do and how to use it for general users not technical users. also update the AGENTS.md an related files that related to this session. also update the changelog, and MASTER-CHANGELOG.md. and MASTER-PLAN.md and MASTER-AGENTS.md and AGENTS.md
+
+## Checkpoint 81 — 15 Dec 2026 (read-only ad-group analysis: base 7-day delivery + LIVE GMV Max sales per account, verdicts; nothing shipped)
+
+**Headspace.** Owner asked why one base ad group was slow, then "check other ad group same duration", "which accounts went live", "past 7 day data", "can you use ads mcp", "what is the verdict". Pure read-only investigative arc on TikTok Ads via the MCP (auth_advertiser_get → GMV MAX VOL2 7505228077656621057). Owner wants numbers-first, plain words, and each account's verdict. Nothing to deploy, nothing to save.
+
+**Durable findings (5–11 Dec, CI - LIVE - BASE impressions/spend + matching LIVE GMV Max campaign sales).**
+- Base delivery: HIMCoffee by Dr Samhan 2 822k imp/RM1,606; Dr Samhan Official 8 393k/RM822; HIMCoffee by Dr Samhan 304k/RM843; HIMCoffee 286k/RM920; HIMCoffee by Dr Samhan1 155k/RM419; DrSamhanOfficial5 77k/RM327; HIMCoffee By Dr Samhan 3 + Dr Samhan Official 0. Total 2.04M imp, RM4,937.
+- LIVE GMV Max per account: Official 8 206 orders/RM32.5k/ROAS 16.1; HIMCoffee 95/RM14.6k/6.3; Samhan 2 50/RM9.3k/6.7; DrSamhanOfficial5 32/RM5.7k/10.0; HIMCoffee by Dr Samhan 20/RM3.3k/4.5; HIMCoffee1 18/RM2.4k/2.79; 3 + Official 0.
+- Verdict: feed Official 8 + DrSamhanOfficial5; watch Samhan 2 + HIMCoffee; fix/trim HIMCoffee1 (2.79); don't fund 3/Official until live. 10k imp/hour is NOT the goal — judge with orders/sales.
+- Mechanism: CI-LIVE groups only bid while the account is live (else `ADGROUP_STATUS_LIVE_NOT_START`); dayparting only defines the allowed window. Many 0-imp groups = account never went live in-window, not a settings bug.
+- Self-corrections: "Standard pacing" unverified on screen (Target cost per result is a cost cap, NOT a spreader) → don't duplicate groups on that advice; 11 Dec delivered the 16:00 hour → don't shorten a schedule based on the earlier 16:00 claim.
+
+**Bugs + lessons**
+1. `report_integrated_get` needs `report_type:"BASIC"` and `filtering[].filter_value` as a JSON-array STRING (`"[\"id\"]"`) with `filtering` (not `filters`). The "Upstream request failed: invalid_request_error" was my malformed call, not the account. Never blame the account for a 4xx you caused.
+2. `adgroup_get` filtering accepts `campaign_ids`, not `adgroup_ids` → pull per campaign and filter client-side; always loop `total_page` (page 1 returned 32 of 50 groups).
+
+## Checkpoint 80 — 14 Dec 2026 (CPM measurement module: migration 048 + lib + routes + /cpm page + nav; tsc clean, NOT DEPLOYED, UNCOMMITTED)
+
+**Headspace.** Owner asked how to find good/bad CPM KPIs for TTAM at campaign/adgroup/creative level and which window to use. Calibration conversation first (Plan mode), then "ok go, don't edit anything in any tiktok system, just read" for the 30-day quartile pull, then 90-day precision pull, then "make it a module in marketer-hw". Owner decisions: available to all users; saving bands always needs a confirm click; CPM feeding Kill/Scale/Watch is a later stage; keep band history.
+
+**What shipped (tsc clean; migration NOT run; NOT deployed; UNCOMMITTED).**
+- `048_ttam_cpm.sql`: `ttam.cpm_daily` (level, entity_id, campaign_id, entity_name, objective, date PK; spend/impressions; rewrite-on-revise) + `ttam.cpm_bands` (one row per calibration run per objective; p25/p50/p75, window, `active`) with lookup indexes. Owner runs dev+prod.
+- `lib/cpm.ts`: MYT day helpers, quartiles (linear interpolation), `classifyCpm` (good <= p25, bad >= p75), 30d-slice API pull with `total_page` loop + 400ms delay, batched 500-row upserts, measure (7/14/30 closed days, 1000-imp floor), preview (10k-imp cohort), save (n>=3, deactivates older per objective), history.
+- Routes: `GET/POST /api/cpm` (measure / sync slice) and `GET/POST /api/cpm/bands` (history / preview / confirm-save). Access = `requireAllowlistedUser` (owner: available to all). The only writes are Neon (cache + bands) — never TikTok.
+- `/cpm` page: level tabs, 7/14/30d measure table with band pills + account average, Sync 90 days (3 x 30d slices), Preview bands -> confirm Save, band history grouped per run with active badge. Nav entry in the Shops sidebar section (no module gate).
+
+**Calibration facts (read-only pulls, 14 Nov-13 Dec and 15 Sep-13 Dec).**
+- Account average CPM ~RM1.96-1.98 at every level. Bands must be per objective: Reach ~0.9, Engagement ~1.6, Video views ~3, Brand consideration ~5 (medians, 90d). A single all-objective band is meaningless (~8x spread).
+- 30d was too thin for campaign/BC (n=2-3); 90d is the calibration default (n: campaign 39, adgroup 430, creative 720 at >=10k impressions). 6 months is not worth it (mix turnover).
+
+**Bugs + lessons (sequence continues B160).**
+- B161: campaign-grain rows carry `campaign_id` as a DIMENSION, not a metric — parent-ID lookups must fall back to the dimension id, or every campaign groups as UNKNOWN (hit twice in the calibration scripts).
+- B162: multi-row upserts must number placeholders by the ACTUAL params per row (8 here; `updated_at` is literal `now()`). Using a 9-stride left `$9` passed-but-unreferenced → Postgres 42P18 "could not determine data type of parameter $9". Symptom points at the type, cause is the stride. Reproduce in a rolled-back transaction against the real table before fixing; verify the same way after.
+
+**Open (owner vs next-build).**
+- Owner: run `048_ttam_cpm.sql` on dev+prod, then deploy (`python 2-gmvmax/gmvmax-auto/deploy_online.py`), then open `/cpm` and calibrate per level.
+- Next-build: feed CPM bands into the existing Kill/Scale/Watch flags (phase 2, only after the page proves out); entity-level CPM trend/sparkline from `ttam.cpm_daily`.
+
+## Checkpoint 79 — 13 Dec 2026 (Seller Creative per-product rows 045-047 + product filter/dots + refresh starvation fix + post-ID copy/multi-search popup + toolbar redesign + hierarchical class filter; tsc + py_compile clean, DEPLOYED latest `dpl_4pZzFgWmBir8TYQEHmcym3hiuWcf`, UNCOMMITTED)
+
+**Headspace.** Owner opened with "what you know about the system", then one sharp data question (creative `7370561472948178183` + its products), then a design thread ("what if mapping from /catalog + short column"), then repeated "still no product in the card" until the real cause surfaced. The loop that worked: never trust docs or my own summary — query Neon and the live Shop API for the exact ID, show the numbers, then build the smallest slice. Owner ran 045/046/047 on dev+prod as we went and deployed from the CLI. Tree stayed multi-session dirty (catalog + accounts from Checkpoint 78's session) — the deploy carried all of it; do not stage.
+
+**What shipped (tsc + py_compile clean; prod READY, UNCOMMITTED).**
+- `045_creative_video_product.sql`: `creative.video_product_day` (video_id,date,product_id PK) + product_name/imp/clicks/gmv/units. The listing `products[]` is primary-only (verified `7370561472948178183`: 1 listing product vs 3 real), so products/performance is the attachment authority.
+- `046_creative_video_product_image.sql`: `image_url` from `product_image.thumb_uri`; Seller dots show thumbnails with an initials fallback on dead signed URLs.
+- `047_catalog_product_short_name.sql`: `catalog_products.short_name` (≤24). `/catalog` gets a Short column/pill; Seller labels prefer short_name → catalog name → TikTok name → id, joined at read time (no copy into video_product_day).
+- Writers: `upsertVideoProducts` in `lib/seller-creative.ts` (upsert-then-delete-stale, pre-046 retry without image), `imp` route, `seller-backfill.py` twin. `imp` route gained video mode `{videoId,startDate,endDate}`.
+- Seller tab: product picker (`/api/seller-creative/products`), `?product=` filter on rows/totals/breakdown, product dots + per-product imp/clicks/GMV/units in both detail panels, `Refresh views`, and targeted `Refresh produk` per card.
+- Refresh rotation: product-less rows first, then oldest `synced_at` (was views DESC).
+- Post-ID UX: `⧉` copy button on every ID (table, Top-5, Evergreen) + a multiline Post ID box (paste one per line, Enter searches, Shift+Enter newline, up to 50, prefix ok); `overview` takes `videoIds` and ORs the prefixes over the whole range (Top-5 falls back to the filtered rows while searching). Deploys `dpl_J5HhCeMw2qX75NdzUZAxomQ6W2rD` + `dpl_E7njjSYhsJ8HPR1wM3ceEKEppRP8` + `dpl_6j4LkFWGSKbrVnvpwJvHu3dvXzym` + `dpl_6fu9VN4xz911DPQA7kcc3dqMaijK` (search box is a collapsed trigger; the multiline editor floats as a popup so the toolbar never moves).
+- Class/Product filters are UI-only: they filter the loaded rows instantly (like Status), no refetch; `Fetch rows` stays the explicit server query. Deploys `dpl_J4XdWcAt9A1G5LWdXSSL1w6q4ndm` (auto-apply, superseded) + `dpl_5dGmuCEp1z91btFnLTUh6VJuZC95`.
+- Toolbar redesign: primary row = date, Sync, `↻` reload, Product, Post IDs, Status, `More ▾`; Fill/Refresh/Probe/Class/Sort moved into More (closed by default, `•` when active); active filters show as dismissible chips; the product picker no longer refetches on Class change. Deploy `dpl_GvaJiunV4SeLjrDuMVvAzu1nPkAe`.
+- Class filter is hierarchical: Affiliate now includes Top Affiliate (top is a subset); Inactive stays separate; exact badges/breakdown unchanged. Deploy `dpl_4pZzFgWmBir8TYQEHmcym3hiuWcf`.
+- Per-module tab titles (14 Dec): `Shell.tsx` `moduleTitle()` → `document.title = "<module> · Marketer HW"` on pathname change (longest-prefix over the nav constants, `/` exact-only, unknown → `Marketer HW`). `/gmv-max` boards use their `?metric=` name from ADS/SHOP link lists. Deploys `dpl_7LV9FNDCHvDMoo8jFhKE6E9Mvb3E` + `dpl_5kjRvP99J1R57p9Jvwr1skkt1TAT`.
+- Product census card (14 Dec): `products` route sums per-product `imp/clicks/units` + `image_url` (046/047 cached column checks, fail-open) and the Seller tab adds a collapsed "Per produk (N)" card under the class cards (dot, short label, videos, imp/klik, GMV, units; 8 + expand). Server-side aggregate over the range, never from the capped rows (B117). Deploy `dpl_2kfHmmFv3DRmXTYRMHh5uFr2CMpV`.
+- Sync withImp (14 Dec): the same `products/performance` pull now also writes `video_product_day` via `upsertVideoProducts` (response `prodRows`), so a Sync fills dots/panels. `seller-backfill.py` image sweep: HEAD 50 oldest thumbnail URLs, re-pull ≤10 dead video-days (fresh URL + imp), logged + in the Telegram digest (probe: SELECT + HEAD verified read-only against prod). Deploy `dpl_nwuoQwJpJEa9EsfMczsB4gnRJNuF`.
+- Data repair for `7708630050572143893`: 15 days, 16 product rows, HP 15d (5,591 imp / 269 clicks), HIM 1d, every row has a thumbnail.
+
+**Bugs + lessons (sequence continues B158).**
+- B159: `Refresh views` processed only the top ~40 video-days per day by views, so a low-view selling video never got product rows even after Refresh ("still no product"). Any capped backlog loop must rotate on progress (missing-first, oldest-first), never re-rank by popularity.
+- B160: the listing `products[]` is not the product list (primary only), and stored imp is a pull-time snapshot that keeps growing (13 stored vs 48 live on the sample). Attachment + impression truth comes from the detail endpoint, and every stored snapshot needs a refresh path.
+- Op lesson: interactive `npx vercel` at repo root asks to deploy the current directory as a one-off; the script `python 2-gmvmax/gmvmax-auto/deploy_online.py` is the only deploy path (project Root Directory applies there).
+
+**Open (owner vs next-build).**
+- Owner: eyeball the dots/Short labels on `/seller-creative` + `/catalog`; hit `Refresh produk` on any card still missing products.
+- Next-build: product-level breakdown card (parked); image-URL expiry monitoring; `sync`'s optional `withImp` leg still doesn't write product rows (the page always sends `withImp:false`).
 
 ## Checkpoint 78 — 12 Dec 2026 (/catalog refresh + @ prefix display toggles; tsc clean, NOT DEPLOYED, UNCOMMITTED)
 

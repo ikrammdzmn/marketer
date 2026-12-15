@@ -14,8 +14,10 @@ same keys, same rules — read this before touching either.
   ("YYYY-MM-DD HH:mm:ss", MYT), hash_tags[], products[{id,name}]`. **No cover
   field. No retention. No engagement (likes/comments/shares). No indirect split.**
 - `GET /analytics/202509/shop_videos/{id}/products/performance` — per-video-day
-  product imp/clicks: `{products[{product_impressions, product_clicks, ctr,
-  customers, ...}], total_count}`. Imp = PRODUCT impressions (~87.5% of views).
+  product imp/clicks: `{products[{id, name, product_impressions, product_clicks,
+  gmv, units_sold, product_image.thumb_uri, ctr, customers, ...}], total_count}`.
+  Imp = PRODUCT impressions (~87.5% of views). The same pull feeds video totals
+  (sum) and per-product rows (045) in BOTH writers.
 - `GET .../overview_performance` — `latest_available_date` only (lag guard).
 - `GET auth.tiktok-shops.com/api/v2/token/refresh` — rotation; SAVE the new
   refresh token (B138 lesson: expiry-1h auto-refresh or the 7d token dies).
@@ -58,7 +60,8 @@ DB fail-open → legacy regex. Re-sync relabels old rows automatically.
 | When | Manual Sync / Fill buttons; single-day chunks (server ≤7d guard, client loops 1d) | `SellerBackfill-Nightly` task, daily 00:30, `--days 2`, 25-min self-stop |
 | Scope | Listing (+ optional ≤15 imp cands, ≥10k views or sales) | Listing + imp for ALL qualifying video-days in range |
 | Token | `shop-analytics-credentials.ts` (env keys + Neon row) | Same Neon row + `.local_secrets.json` keys (Fernet n/a — tokens stored plaintext) |
-| Imp | `imp` route, 5/batch, 8 rounds/day | Inline per video-day, deadline-checked |
+| Imp | `imp` route, 5/batch, 8 rounds/day; Sync's withImp leg also writes the product rows (045) | Inline per video-day, deadline-checked |
+| Thumbnails | Stored URL, initials fallback when the signed CDN URL dies | Nightly image sweep: HEAD the 50 oldest, re-pull ≤10 dead video-days (fresh URL + imp) |
 | Skip rule | None (user picks range) | Days newer than `latest_available_date` skipped + logged |
 | Log/notify | Fetch popup + toast + `msg` | `seller-backfill.log` (append) + Telegram topic 30 (`TELEGRAM_THREAD_ID`); exit 0/1/2 |
 
@@ -67,7 +70,7 @@ backoff (verified risk is 429 only, not token damage); non-JSON → snippet erro
 
 ## Schedules on this PC (verified 15 Nov 2026)
 
-- `SellerBackfill-Nightly` 00:30 daily (25-min cap, StartWhenAvailable) → imp backfill.
+- `SellerBackfill-Nightly` 00:30 daily (25-min cap, StartWhenAvailable) → imp backfill + image sweep (dead thumbnail URLs re-pulled).
 - `TikTokSync-{Morning,Evening,Night}` → tiktok-account dashboard (different module).
 - `PCShutdown-1AM` daily 01:00 (`/f`, forced). NO `GMVMaxCollector30m` on this PC
   (AGENTS.md stale — fix when touching it).

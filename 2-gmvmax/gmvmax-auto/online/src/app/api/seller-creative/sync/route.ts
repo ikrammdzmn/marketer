@@ -3,7 +3,7 @@ import { query } from "@/lib/db";
 import { requireModule } from "@/lib/authz";
 import {
   fetchOrganicDay, fetchOrganicImp, nextDay, resolveAccountClasses,
-  sellerClassOf, shop1Guard, upsertOrganicDay, upsertVideoMeta,
+  sellerClassOf, shop1Guard, upsertOrganicDay, upsertVideoMeta, upsertVideoProducts,
 } from "@/lib/seller-creative";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   const n = isoDayCount(startDate, endDate);
   if (n <= 0 || n > 7)
     return NextResponse.json({ error: "range must be 1–7 days (split larger ranges client-side)" }, { status: 400 });
-  let videos = 0, days = 0, impFilled = 0;
+  let videos = 0, days = 0, impFilled = 0, prodRows = 0;
   const errs: string[] = [];
   let latestAvailable: string | null = null;
   for (let i = 0; i < n; i++) {
@@ -51,6 +51,7 @@ export async function POST(request: Request) {
       // resolve /accounts classes for this day's usernames, fail-open.
       const resolved = await resolveAccountClasses(rows.map((r) => r.username).filter(Boolean) as string[]);
       const impById = new Map<string, { imp: number | null; clicks: number | null }>();
+      const prodsByVideo = new Map<string, any[]>();
       if (withImp) {
         // Slow leg first (fail-open per video), capped so the 60s budget
         // holds (~3s/call). The rest stay NULL for later runs to backfill.
@@ -60,7 +61,9 @@ export async function POST(request: Request) {
           .slice(0, 15);
         for (const r of cands) {
           try {
-            impById.set(r.video_id, await fetchOrganicImp(r.video_id, d, nextDay(d)));
+            const got = await fetchOrganicImp(r.video_id, d, nextDay(d));
+            impById.set(r.video_id, got);
+            if (got.products?.length) prodsByVideo.set(r.video_id, got.products);
             impFilled++;
           } catch {
             /* stays NULL, next run backfills */
@@ -68,6 +71,11 @@ export async function POST(request: Request) {
         }
       }
       videos += await upsertOrganicDay(d, rows, impById);
+      // Same products/performance pull feeds the per-product rows (045), so
+      // dots/panels fill after a Sync too, not only Fill/Refresh/backfill.
+      for (const [vid, prods] of prodsByVideo) {
+        try { prodRows += await upsertVideoProducts(vid, d, prods); } catch { /* pre-045 */ }
+      }
       // Meta rows carry the listing metadata (username/caption/post_time/
       // duration/hashtags/products) — account_class derives from username.
       await upsertVideoMeta(rows.map((r) => ({
@@ -103,7 +111,7 @@ export async function POST(request: Request) {
     );
   }
   return NextResponse.json({
-    days, videos, impFilled, latestAvailable, dbCount,
+    days, videos, impFilled, prodRows, latestAvailable, dbCount,
     partial: errs.length > 0,
     errors: errs.slice(0, 5),
   });

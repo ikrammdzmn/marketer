@@ -82,6 +82,33 @@ const SHOP_METRIC_LINKS = [
 
 const SHOP_COST_LINK = { href: "/shop-cost", label: "Shop Cost", icon: P.receipt, match: "/shop-cost" };
 const LIVE_ROI_LINK = { href: "/live-roi", label: "Live ROI", icon: P.gauge, match: "/live-roi" };
+// CPM measurement (available to all allowlisted users per owner).
+const CPM_LINK = { href: "/cpm", label: "CPM", icon: P.chart, match: "/cpm" };
+
+// Browser tab title per module: "Module · Marketer HW". Built from the nav
+// constants so a new module only needs its link; longest match wins and "/"
+// matches exactly (a prefix rule would swallow every route).
+const TITLE_LINKS = [
+  DASH_LINK, AI_LINK, CAL_LINK, ALL_CREATIVE_LINK, ACCOUNTS_LINK, LIVE_BOARD_LINK,
+  SELLER_CREATIVE_LINK, GMV_CREATIVE_LINK, LIVE_DASHBOARD_LINK, SHOP_COST_LINK,
+  LIVE_ROI_LINK, CPM_LINK, ...SETTINGS_LINKS,
+  { match: "/gmv-max", label: "GMV Max" },
+]
+  .map((l) => ({ match: l.match, label: l.label }))
+  .sort((a, b) => b.match.length - a.match.length);
+
+function moduleTitle(pathname: string, metric?: string | null): string {
+  const hit = TITLE_LINKS.find((l) =>
+    l.match === "/" ? pathname === "/" : pathname === l.match || pathname.startsWith(l.match + "/")
+  );
+  if (!hit) return "Marketer HW";
+  // The GMV Max board is one route with ?metric=; name the open board.
+  if (hit.match === "/gmv-max" && metric) {
+    const board = [...ADS_LINKS, ...SHOP_METRIC_LINKS].find((m) => m.id === metric);
+    if (board) return `${board.name} · Marketer HW`;
+  }
+  return `${hit.label} · Marketer HW`;
+}
 
 const VALID_METRICS = new Set([...ADS_LINKS, ...SHOP_METRIC_LINKS].map((m) => m.id));
 
@@ -182,6 +209,13 @@ export default function Shell({
 }) {
   const pathname = usePathname();
   const sp = useSearchParams();
+  // Tab title follows the open module ("Seller Creative · Marketer HW");
+  // GMV Max boards use their ?metric= name. Runs after hydration;
+  // layout.tsx metadata stays the first-paint default.
+  const metricParam = sp.get("metric");
+  useEffect(() => {
+    document.title = moduleTitle(pathname ?? "/", metricParam);
+  }, [pathname, metricParam]);
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(() => {
@@ -341,6 +375,7 @@ export default function Shell({
     (onBoard && (metric === "hourly-shop" || metric === "shop-gmv")) ||
     pathname === SHOP_COST_LINK.match || pathname.startsWith(SHOP_COST_LINK.match + "/") ||
     pathname === LIVE_ROI_LINK.match || pathname.startsWith(LIVE_ROI_LINK.match + "/") ||
+    pathname === CPM_LINK.match || pathname.startsWith(CPM_LINK.match + "/") ||
     sellerCreativeActive;
   const showAdsSec = adsSecOpen || adsSecActive || collapsed;
   const showShopsSec = shopsSecOpen || shopsSecActive || collapsed;
@@ -583,6 +618,15 @@ export default function Shell({
           <span className={labelCls}>{LIVE_ROI_LINK.label}</span>
         </Link>
         )}
+        <Link
+          href={CPM_LINK.href}
+          title={CPM_LINK.label}
+          onClick={() => setOpen(false)}
+          className={itemCls(pathname === CPM_LINK.match)}
+        >
+          <I d={CPM_LINK.icon} />
+          <span className={labelCls}>{CPM_LINK.label}</span>
+        </Link>
         {canSee(scope, SELLER_CREATIVE_LINK.mod) && (
         <Link
           href={SELLER_CREATIVE_LINK.href}

@@ -65,5 +65,6 @@ Use these CPMs only as a planning reference for this account and event; they are
 ## References
 
 - Audience snapshots and exact IDs: `../../marketscope/audience-catalog.md`
+- Funnel audience structure + checklist: `funnel-audience-structure.md`
 - CI-LIVE findings: `../live/TTAM-CI-LIVE-BASE-&-BOOSTER.md`
 - Monthly operations state: `ads-monthly-continuation.md`

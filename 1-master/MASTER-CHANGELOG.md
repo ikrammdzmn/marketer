@@ -4,6 +4,15 @@ Repo-wide release record, newest first, in plain words. One line per shipped
 release per folder — detail lives in each folder's own changelog/plan (linked).
 Rule: whoever ships a folder release adds one line here the same session.
 
+## 13 Dec 2026
+
+- `gmvmax-auto` Seller Creative per-product rows (045–047: product attribution + thumbnails + catalog Short names), product picker/filter/dots, post-ID copy + multi-ID popup search, toolbar redesign (More menu), hierarchical Affiliate filter, refresh-starvation fix + targeted `Refresh produk`; B159–B160, tsc clean, deployed `dpl_4pZzFgWmBir8TYQEHmcym3hiuWcf`, uncommitted
+  -> `2-gmvmax/gmvmax-auto/CHANGELOG.md`
+
+## 15 Dec 2026
+
+- Funnel audience structure guide + checklist (TOFU/MOFU/BOFU, booster placement, hygiene) -> `1-knowledge/tiktok-strategy/docs/funnel-audience-structure.md`
+
 ## 12 Dec 2026
 
 - `gmvmax-auto` /catalog refresh + @ prefix toggles (editable campaign/product IDs with product relink, Product GMV Max Campaigns table + headers + campaign dropdown, collapsed Archived section; three independent display-only @ toggles on accounts table / live preview / live board; B156–B158) — tsc clean, undeployed, uncommitted

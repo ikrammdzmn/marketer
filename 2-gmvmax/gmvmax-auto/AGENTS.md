@@ -1,6 +1,6 @@
 # AGENTS.md — gmvmax-auto folder conventions
 
-> M10 dashboard + M11 TTAM metrics/presets (shop 1): Tailwind cards, status filter/sort, spinners/cooldown, v51 calendar, TTAM 3-level drills with OMTM scores/verdicts, DB presets + `/presets` manager. Vercel Authentication must protect All Deployments (not just previews). Preset write Bearer key is browser-visible defense-in-depth, NOT an auth boundary. Source of truth: `masterplan.md` + `plan.md`. Handoff: `DEV_NOTES.md` (read first — Checkpoint 78 newest, bugs 36–69 + 95–105 + 115–122 + 131–158). User guide: `feature.md`. Rich reference: `telegram_message.md` + `tg-rich-messages.md`. Metric plan: `ttam-api-metrics-plan.md` (+ mirrors `ttam-verified-metrics.md`, `ttam-metric-registry.md`).
+> M10 dashboard + M11 TTAM metrics/presets (shop 1): Tailwind cards, status filter/sort, spinners/cooldown, v51 calendar, TTAM 3-level drills with OMTM scores/verdicts, DB presets + `/presets` manager. Vercel Authentication must protect All Deployments (not just previews). Preset write Bearer key is browser-visible defense-in-depth, NOT an auth boundary. Source of truth: `masterplan.md` + `plan.md`. Handoff: `DEV_NOTES.md` (read first — Checkpoint 79 newest, bugs 36–69 + 95–105 + 115–122 + 131–160). User guide: `feature.md`. Rich reference: `telegram_message.md` + `tg-rich-messages.md`. Metric plan: `ttam-api-metrics-plan.md` (+ mirrors `ttam-verified-metrics.md`, `ttam-metric-registry.md`).
 
 ## Stack
 - Python stdlib server + vanilla JS + Tailwind CDN. `127.0.0.1` only.

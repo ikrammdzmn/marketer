@@ -2,7 +2,7 @@
 
 Dated snapshots. Latest first. Add a new snapshot when status changes; do not overwrite earlier ones.
 Rules and procedure: `skills/tiktok-audience-upkeep/SKILL.md`. Screen facts: `findings.md`.
-Note 07 Dec 2026: TTMS (Market Scope) + TTAM EA (Ads Manager Engagement) live side-by-side here — both feed CI-LIVE. TTMS built in Market Scope UI then pushed; TTAM EA built in TTAM Tools > Audiences > Create > Engagement from adgroups. BA = Business Account organic videos, EA = paid ad engagement, ORG = organic, SEED = paid seeding adgroups. Reusable event workflow: `../tiktok-strategy/docs/event-seeding-campaign-guide.md`.
+Note 07 Dec 2026: TTMS (Market Scope) + TTAM EA (Ads Manager Engagement) live side-by-side here — both feed CI-LIVE. TTMS built in Market Scope UI then pushed; TTAM EA built in TTAM Tools > Audiences > Create > Engagement from adgroups. BA = Business Account organic videos, EA = paid ad engagement, ORG = organic, SEED = paid seeding adgroups. Reusable event workflow: `../tiktok-strategy/docs/event-seeding-campaign-guide.md`. Funnel map + checklist: `../tiktok-strategy/docs/funnel-audience-structure.md`.
 
 ## Snapshot 08 Dec 2026 (TTAM live sizes, owner screen)
 

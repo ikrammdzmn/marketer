@@ -2,6 +2,12 @@
 
 Newest first. One line per shipped step. Rollup: `1-MASTER/MASTER-CHANGELOG.md`.
 
+## 14 Dec 2026 — Per-module browser tab titles (tsc clean, DEPLOYED, UNCOMMITTED)
+
+- `Shell.tsx`: `moduleTitle()` sets `document.title = "<module> · Marketer HW"` on every pathname change, longest-prefix match over the existing nav constants (`/` exact-only, unknown route → `Marketer HW`). `/gmv-max` boards use their `?metric=` name (Total GMV Max, LIVE GMV Max, Product GMV Max, TTAM campaign, ROAS, Hourly Ads, Shop GMV, Hourly Shop; unknown metric → plain `GMV Max`). Deploys `dpl_7LV9FNDCHvDMoo8jFhKE6E9Mvb3E` (static routes) + `dpl_5kjRvP99J1R57p9Jvwr1skkt1TAT` (metric boards).
+- Seller tab product census card: `/api/seller-creative/products` now also sums each product's own `imp/clicks/units` and carries `image_url` (046/047 column checks, fail-open pre-migration); the page renders a collapsed-by-default "Per produk (N)" card under the class cards with dot, short label, video count, imp/clicks, GMV and units (+8 visible, expand for the rest). Aggregates are server-side over the range, never summed from the capped display rows (B117). Deploy `dpl_2kfHmmFv3DRmXTYRMHh5uFr2CMpV`.
+- Sync withImp now writes product rows too: the same `products/performance` pull that fills video imp/clicks feeds `upsertVideoProducts` (045), so dots/panels fill after a Sync instead of waiting for Fill/Refresh/backfill; the sync response gains `prodRows`. Nightly `seller-backfill.py` gains an image sweep: HEAD the 50 oldest stored thumbnail URLs, re-pull ≤10 dead video-days (fresh URL + imp), counts in the log and Telegram digest. Deploy `dpl_nwuoQwJpJEa9EsfMczsB4gnRJNuF` (online; the sweep ships with the next nightly run).
+
 ## 12 Dec 2026 — /catalog refresh + @ prefix display toggles (tsc clean, NOT DEPLOYED, UNCOMMITTED)
 
 - `/catalog` parity with `/accounts` (`catalog/page.tsx`, no API change): campaign/product IDs editable in Edit mode (digits 5-32, named-row validation, duplicate check), campaign-ID rename cascades to linked products with a relink toast, `Product GMV Max Campaigns` title, `<thead>` on every table, product campaign `<select>` fed live from the campaign table (archived marked, orphan `(missing)`), archived rows in one collapsed-by-default `Archived (Nc, Np)` block, top-only action bar with Save-auto-exits + Cancel-discards.
@@ -16,7 +22,12 @@ Newest first. One line per shipped step. Rollup: `1-MASTER/MASTER-CHANGELOG.md`.
 - `046_creative_video_product_image.sql` (owner runs dev+prod): `image_url` from `product_image.thumb_uri`; row chips are now product dots (thumbnail, initials fallback on a dead signed URL), with the same dot in both detail panels. Writers fall back to the 8-column insert pre-046.
 - `047_catalog_product_short_name.sql` (owner runs dev+prod): `creative.catalog_products.short_name` (≤24). `/catalog` gets a Short column/pill (active + archived tables, save through the same API with a pre-047 fallback). Seller Creative picker/dots/detail prefer short_name → catalog name → TikTok name → id, joined at read time (no copy into video_product_day).
 - Refresh rotation fix: refresh mode now orders product-less rows first, then `synced_at ASC` (was `views DESC`, so low-view videos like `7708630050572143893` never entered the 40/day backlog).
-- Not deployed this session (Vercel CLI auth unavailable).
+- Targeted per-card refresh: `imp` route video mode `{videoId, startDate, endDate}` + `Refresh produk` button on both detail panels (12 rounds × 5 days per call).
+- Class/Product filters are UI-only: instant client-side filter of loaded rows (like Status), no refetch; Fetch rows is the explicit server query (`dpl_J4XdWcAt9A1G5LWdXSSL1w6q4ndm` auto-apply superseded by `dpl_5dGmuCEp1z91btFnLTUh6VJuZC95`).
+- Toolbar redesign (`dpl_GvaJiunV4SeLjrDuMVvAzu1nPkAe`): primary row keeps date/Sync/`↻`/Product/Post IDs/Status; Fill, Refresh, Probe, Class, Sort live under `More ▾`; dismissible filter chips; product picker no longer refetches on Class change.
+- Class filter hierarchical (`dpl_4pZzFgWmBir8TYQEHmcym3hiuWcf`): Affiliate includes Top Affiliate; Inactive separate; badges and breakdown stay exact.
+- Post-ID UX: `⧉` copy button on IDs + multiline multi-ID search in the Seller toolbar (`videoIds`, one per line, Enter to search, prefix ok, ≤50; deploy `dpl_J5HhCeMw2qX75NdzUZAxomQ6W2rD` then `dpl_E7njjSYhsJ8HPR1wM3ceEKEppRP8`, collapse-on-blur `dpl_6j4LkFWGSKbrVnvpwJvHu3dvXzym`, popup editor `dpl_6fu9VN4xz911DPQA7kcc3dqMaijK`).
+- Deployed to production `dpl_J1XCxADJA1TETbCz4vMXCXiV6y1Q` (marketer-hw.vercel.app); 045–047 applied on dev + prod by owner.
 
 ## 30 Nov 2026 — /accounts ad-group drill restored (tsc clean, 1 deploy, UNCOMMITTED)
 

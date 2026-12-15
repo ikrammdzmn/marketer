@@ -64,6 +64,14 @@ export async function GET(request: Request) {
   const endDate = searchParams.get("endDate") ?? startDate;
   const accountClass = (searchParams.get("accountClass") ?? "all").toLowerCase();
   const product = (searchParams.get("product") ?? "").trim();
+  const rawIds = (searchParams.get("videoIds") ?? searchParams.get("videoId") ?? "").trim();
+  // Paste-friendly: one per line, or comma/space separated. Prefix match per
+  // token; capped so a giant paste cannot blow the query.
+  const videoIds = rawIds
+    .split(/[\s,;]+/)
+    .map((s) => s.trim())
+    .filter((s) => /^\d{3,25}$/.test(s))
+    .slice(0, 50);
   const sort = (searchParams.get("sort") ?? "gmv").toLowerCase();
   const limit = Math.min(Math.max(Number(searchParams.get("limit") ?? 100) || 100, 1), 500);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate))
@@ -83,8 +91,9 @@ export async function GET(request: Request) {
   const extraArgs: any[] = [];
   let ph = 4;
   if (cls !== "all") {
-    extra.push(`AND COALESCE(m.account_class,'affiliate') = $${ph}`);
-    extraArgs.push(cls);
+    // Affiliate includes Top Affiliate (top is a subset); Inactive separate.
+    extra.push(`AND COALESCE(m.account_class,'affiliate') = ANY($${ph}::text[])`);
+    extraArgs.push(cls === "affiliate" ? ["affiliate", "top_affiliate"] : [cls]);
     ph++;
   }
   if (product) {
@@ -94,14 +103,20 @@ export async function GET(request: Request) {
     extraArgs.push(product);
     ph++;
   }
+  if (videoIds.length) {
+    extra.push(`AND EXISTS (SELECT 1 FROM unnest($${ph}::text[]) AS q(id)
+         WHERE o.video_id LIKE q.id || '%')`);
+    extraArgs.push(videoIds);
+    ph++;
+  }
   const extraSql = extra.join("\n       ");
   // Totals/breakdown reserve $1 start, $2 end; filters start at $3.
   const tExtra: string[] = [];
   const tArgs: any[] = [];
   let tph = 3;
   if (cls !== "all") {
-    tExtra.push(`AND COALESCE(m.account_class,'affiliate') = $${tph}`);
-    tArgs.push(cls);
+    tExtra.push(`AND COALESCE(m.account_class,'affiliate') = ANY($${tph}::text[])`);
+    tArgs.push(cls === "affiliate" ? ["affiliate", "top_affiliate"] : [cls]);
     tph++;
   }
   if (product) {
@@ -109,6 +124,12 @@ export async function GET(request: Request) {
            WHERE pd.video_id = o.video_id AND pd.product_id = $${tph}
              AND pd.date >= $1::date AND pd.date <= $2::date)`);
     tArgs.push(product);
+    tph++;
+  }
+  if (videoIds.length) {
+    tExtra.push(`AND EXISTS (SELECT 1 FROM unnest($${tph}::text[]) AS q(id)
+           WHERE o.video_id LIKE q.id || '%')`);
+    tArgs.push(videoIds);
     tph++;
   }
   const tExtraSql = tExtra.join("\n         ");
@@ -275,6 +296,7 @@ export async function GET(request: Request) {
       topAccounts: topAcc,
       accountClass: cls,
       product: product || null,
+      videoIds: videoIds.length ? videoIds : null,
       sort,
       split,
       rule: {
