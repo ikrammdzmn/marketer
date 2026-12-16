@@ -45,11 +45,11 @@ Check the Project Knowledge and the current chat for context. This conversation 
 - Owner: run `048_ttam_cpm.sql` on dev+prod, then deploy (`python 2-gmvmax/gmvmax-auto/deploy_online.py`), then open `/cpm` and calibrate per level.
 - Next-build: feed CPM bands into the existing Kill/Scale/Watch flags (phase 2, only after the page proves out); entity-level CPM trend/sparkline from `ttam.cpm_daily`.
 
-## Checkpoint 79 — 13 Dec 2026 (Seller Creative per-product rows 045-047 + product filter/dots + refresh starvation fix + post-ID copy/multi-search popup + toolbar redesign + hierarchical class filter; tsc + py_compile clean, DEPLOYED latest `dpl_4pZzFgWmBir8TYQEHmcym3hiuWcf`, UNCOMMITTED)
+## Checkpoint 79 — 13 Dec 2026 (Seller Creative per-product rows 045-047 + product filter/dots + refresh starvation fix + post-ID copy/multi-search popup + toolbar redesign + hierarchical class filter + per-module tab titles + product census + sync product rows + image sweep + ads-vs-organic tab + tab deep links + shared range picker + ads triage/plain ratio + ads Phase 2 (Kempen view, prev-range deltas, sparkline); tsc + py_compile clean, DEPLOYED latest `dpl_JDx2J4pQb6STjAxNKNk6AxKzS4QV`, `4a4f29c` pushed, 14–16 Dec work UNCOMMITTED)
 
 **Headspace.** Owner opened with "what you know about the system", then one sharp data question (creative `7370561472948178183` + its products), then a design thread ("what if mapping from /catalog + short column"), then repeated "still no product in the card" until the real cause surfaced. The loop that worked: never trust docs or my own summary — query Neon and the live Shop API for the exact ID, show the numbers, then build the smallest slice. Owner ran 045/046/047 on dev+prod as we went and deployed from the CLI. Tree stayed multi-session dirty (catalog + accounts from Checkpoint 78's session) — the deploy carried all of it; do not stage.
 
-**What shipped (tsc + py_compile clean; prod READY, UNCOMMITTED).**
+**What shipped (tsc + py_compile clean; prod READY, `4a4f29c` pushed, later work UNCOMMITTED).**
 - `045_creative_video_product.sql`: `creative.video_product_day` (video_id,date,product_id PK) + product_name/imp/clicks/gmv/units. The listing `products[]` is primary-only (verified `7370561472948178183`: 1 listing product vs 3 real), so products/performance is the attachment authority.
 - `046_creative_video_product_image.sql`: `image_url` from `product_image.thumb_uri`; Seller dots show thumbnails with an initials fallback on dead signed URLs.
 - `047_catalog_product_short_name.sql`: `catalog_products.short_name` (≤24). `/catalog` gets a Short column/pill; Seller labels prefer short_name → catalog name → TikTok name → id, joined at read time (no copy into video_product_day).
@@ -63,6 +63,12 @@ Check the Project Knowledge and the current chat for context. This conversation 
 - Per-module tab titles (14 Dec): `Shell.tsx` `moduleTitle()` → `document.title = "<module> · Marketer HW"` on pathname change (longest-prefix over the nav constants, `/` exact-only, unknown → `Marketer HW`). `/gmv-max` boards use their `?metric=` name from ADS/SHOP link lists. Deploys `dpl_7LV9FNDCHvDMoo8jFhKE6E9Mvb3E` + `dpl_5kjRvP99J1R57p9Jvwr1skkt1TAT`.
 - Product census card (14 Dec): `products` route sums per-product `imp/clicks/units` + `image_url` (046/047 cached column checks, fail-open) and the Seller tab adds a collapsed "Per produk (N)" card under the class cards (dot, short label, videos, imp/klik, GMV, units; 8 + expand). Server-side aggregate over the range, never from the capped rows (B117). Deploy `dpl_2kfHmmFv3DRmXTYRMHh5uFr2CMpV`.
 - Sync withImp (14 Dec): the same `products/performance` pull now also writes `video_product_day` via `upsertVideoProducts` (response `prodRows`), so a Sync fills dots/panels. `seller-backfill.py` image sweep: HEAD 50 oldest thumbnail URLs, re-pull ≤10 dead video-days (fresh URL + imp), logged + in the Telegram digest (probe: SELECT + HEAD verified read-only against prod). Deploy `dpl_nwuoQwJpJEa9EsfMczsB4gnRJNuF`.
+- Ads Manager comparison (16 Dec): `api/seller-creative/ads` FULL JOINs organic per video × `daily_rows` per item_id (ads-only show, `-1` excluded) + per-campaign expand (`catalog_campaigns` label), totals and `adsLatest`; the tab replaces its placeholder with KPI strip, sort, class filter and the `Ads ÷ Organic` ratio. Deploy `dpl_UpDwivWEZNbm73DUN9gCpBUJ4LW8`. Read-only probe on 8–14 Nov: SQL green (516 organic vs 1,725 ads videos; organic 17,082.81 vs ad 24,824.71) — BUT `daily_rows` MAX(date) = 2026-11-17, so recent ranges have no ads side until the creative sync runs again (data issue, not code). Marketing API integrated pull parked in `plan.md` §14.
+- Tab deep links (16 Dec): `/seller-creative#<tab>` opens that tab, hash follows the open tab (shareable URLs), read after hydration to avoid an SSR mismatch, `hashchange` listener, `history.replaceState`. Deploy `dpl_DG195dgYKwA773Tdmy7rViPTuSjE`.
+- Shared range picker (16 Dec): the range button + calendar popup hoisted from the Seller tab to a bar above all tabs, so Ads Manager and Evergreen use the same `start`/`end` (ads refetches on change). Deploy `dpl_6zNJCPUbSD6pXSM2W1qhMEJ739rL`.
+- Ads tab Phase 1 triage (16 Dec): combinable chips (Ads-heavy / Organic-only / Ads-only / ROI < or ≥ 2.86 / Both winners vs median organic GMV), verdict pill per row (Scale ≥7 / Watch ≥2.86 / Kill / Organic), `Untung ads` = Ad GMV×0.35 − spend column with sort. Client-side only, no API change. Deploy `dpl_4qKiTC5ifE9WQ2fRnp5W8SMZ4CMa`.
+- Ads ratio made plain (16 Dec): `×` multiplier + `Ads-led/Seimbang/Organic-led` band, header Hint, two-tone organic-vs-ads bar, row-expand sentence. Deploy `dpl_99ocdWJzZsBHukxD6uyPRYnKATjR`.
+- Ads tab Phase 2 (16 Dec): Video/Kempen toggle (campaign summary, ads-only), prev-range deltas on KPI cards + row expand, SVG sparkline of daily ad GMV; route adds `campaigns` + `series`. Probe read-only: campaign + series SQL green on 8–14 Dec (1 campaign, 11 series rows). Deploy `dpl_JDx2J4pQb6STjAxNKNk6AxKzS4QV`.
 - Data repair for `7708630050572143893`: 15 days, 16 product rows, HP 15d (5,591 imp / 269 clicks), HIM 1d, every row has a thumbnail.
 
 **Bugs + lessons (sequence continues B158).**
@@ -71,8 +77,9 @@ Check the Project Knowledge and the current chat for context. This conversation 
 - Op lesson: interactive `npx vercel` at repo root asks to deploy the current directory as a one-off; the script `python 2-gmvmax/gmvmax-auto/deploy_online.py` is the only deploy path (project Root Directory applies there).
 
 **Open (owner vs next-build).**
-- Owner: eyeball the dots/Short labels on `/seller-creative` + `/catalog`; hit `Refresh produk` on any card still missing products.
-- Next-build: product-level breakdown card (parked); image-URL expiry monitoring; `sync`'s optional `withImp` leg still doesn't write product rows (the page always sends `withImp:false`).
+- Owner: run `/creative` Sync for 18 Nov → now in ≤7d chunks (`daily_rows` stopped at 17 Nov; no cron writes it) so the Ads tab has data again.
+- Next-build: Marketing API integrated report into `ads_manager_day` (plan.md §14) after an ads-token endpoint probe.
+- Housekeeping: 14–16 Dec work is deployed but UNCOMMITTED (`4a4f29c` only carries up to 14 Dec); `seller-backfill.log` is the nightly task's write; HEAD moved to `353fc65` (another session's repeat-purchase analysis, ahead 1, not pushed).
 
 ## Checkpoint 78 — 12 Dec 2026 (/catalog refresh + @ prefix display toggles; tsc clean, NOT DEPLOYED, UNCOMMITTED)
 

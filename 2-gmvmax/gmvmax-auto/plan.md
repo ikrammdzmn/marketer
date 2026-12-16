@@ -156,3 +156,7 @@ Local rules (stdlib, `127.0.0.1`, `.local_secrets.json`, `cache/`) do NOT transf
 - [x] Stage 9 exclusion drafts: per-row checkboxes + Select-KILL (excludes Unattributed) + copy-IDs-to-clipboard for manual apply in Ads Manager; read-only by design (write tools gated till Dec); `tsc` clean, deployed. Owner: tick rows (or Select KILL) → Copy draft → remove in Ads Manager.
 - [x] Stage 10 table filters: shared status dropdown (dynamic, with counts) drives raw rows + kill list; `#` rank column on both; CSV exports the filtered view; `tsc` clean, deployed.
 - [x] Stage 6 DB-backed views (park here): `lib/hourly-report.ts` + `GET /api/hourly-report` (same shape as live, plus cached/partial/pulledAt); LIVE/PRODUCT single views paint from cache by default, Fetch Data button = live re-pull; `total` stays live for now; `tsc` clean, deployed. Owner: backfill past 30d once (loop below), then verify LIVE view paints instantly.
+
+## 14. Seller Creative (parked queue)
+
+- [ ] Ads Manager tab, part 2: Marketing API integrated report pull into `creative.ads_manager_day` (campaign-day boost rows incl. plays/likes/shares/follows for campaigns outside Product GMV Max), then render beside the organic-vs-ads comparison (which reads `creative.daily_rows` today). Needs an endpoint probe on the ads token first.

@@ -20,6 +20,13 @@ import { AnalysisBadge, AnalysisBlock, analysisIndex } from "./analysis-block";
 // video/day — compare side-by-side, never sum.
 
 type Tab = "seller" | "product" | "live" | "ads" | "evergreen";
+const TAB_IDS: Tab[] = ["seller", "product", "live", "ads", "evergreen"];
+// Deep link: /seller-creative#ads opens the Ads tab (unknown hash = seller).
+function tabFromHash(): Tab {
+  if (typeof window === "undefined") return "seller";
+  const h = window.location.hash.replace(/^#/, "").toLowerCase();
+  return (TAB_IDS as string[]).includes(h) ? (h as Tab) : "seller";
+}
 
 function Spin({ className = "h-3 w-3" }: { className?: string }) {
   return (
@@ -90,6 +97,18 @@ function FilterChip({ label, onClear }: { label: string; onClear: () => void }) 
   );
 }
 
+// Dependency-free sparkline (SVG polyline) for the ads row expand.
+function Spark({ vals, w = 90, h = 16 }: { vals: number[]; w?: number; h?: number }) {
+  if (vals.length < 2) return null;
+  const max = Math.max(...vals), min = Math.min(...vals, 0), span = max - min || 1;
+  const pts = vals.map((v, i) => `${(i / (vals.length - 1)) * w},${h - ((v - min) / span) * h}`).join(" ");
+  return (
+    <svg width={w} height={h} className="inline-block align-middle">
+      <polyline points={pts} fill="none" stroke="currentColor" strokeWidth="1" />
+    </svg>
+  );
+}
+
 export default function SellerCreativePage() {
   const todayMYT = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" });
   const shiftMYT = (iso: string, k: number) =>
@@ -120,6 +139,15 @@ export default function SellerCreativePage() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [prodOpen, setProdOpen] = useState(false);
   const [prodAll, setProdAll] = useState(false);
+  const [adsData, setAdsData] = useState<any>(null);
+  const [prevAds, setPrevAds] = useState<any>(null);
+  const [adsView, setAdsView] = useState<"video" | "campaign">("video");
+  const [adsLoading, setAdsLoading] = useState(false);
+  const [adsKey, setAdsKey] = useState("");
+  const [adsTick, setAdsTick] = useState(0);
+  const [adsSort, setAdsSort] = useState("spend");
+  const [adsChips, setAdsChips] = useState<string[]>([]);
+  const [adsOpen, setAdsOpen] = useState<string | null>(null);
   const [sort, setSort] = useState("gmv");
   const [calOpen, setCalOpen] = useState(false);
   const [calPos, setCalPos] = useState<{ top: number; left: number } | null>(null);
@@ -161,6 +189,56 @@ export default function SellerCreativePage() {
       .catch(() => setProductOpts([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [start, end]);
+  // Organic-vs-ads comparison: load on tab open / range change, cache per
+  // range. Class filter stays client-side (no refetch), like the Seller tab.
+  useEffect(() => {
+    if (tab !== "ads") return;
+    const k = `${start}..${end}`;
+    if (adsKey === k) return;
+    let alive = true;
+    setAdsLoading(true);
+    // Previous equal-length range for deltas (best-effort, never blocks).
+    const n = Math.max(1, Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1);
+    const pStart = shiftMYT(start, -n), pEnd = shiftMYT(end, -n);
+    Promise.all([
+      fetch(`/api/seller-creative/ads?startDate=${start}&endDate=${end}&limit=500`).then((x) => x.json()),
+      fetch(`/api/seller-creative/ads?startDate=${pStart}&endDate=${pEnd}&limit=500`).then((x) => x.json()).catch(() => null),
+    ])
+      .then(([d, p]) => {
+        if (!alive) return;
+        setAdsData(d);
+        setPrevAds(p && !p.error ? p : null);
+        if (!d.error) setAdsKey(k);
+      })
+      .catch(() => {
+        if (alive) setAdsData({ error: "ads comparison failed" });
+      })
+      .finally(() => {
+        if (alive) setAdsLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, start, end, adsTick]);
+  // Deep link #tab: read the hash after hydration (the SSR HTML is always the
+  // seller tab, so reading it in useState would be a hydration mismatch) and
+  // follow hashchange (pasted links, back/forward).
+  useEffect(() => {
+    const apply = () => setTab(tabFromHash());
+    apply();
+    window.addEventListener("hashchange", apply);
+    return () => window.removeEventListener("hashchange", apply);
+  }, []);
+  // Keep the hash in step with the open tab so the URL is always shareable.
+  // Skips its first run (mount), which would otherwise overwrite a deep link
+  // with #seller before the mount effect applies it.
+  const hashSynced = useRef(false);
+  useEffect(() => {
+    if (!hashSynced.current) { hashSynced.current = true; return; }
+    if (window.location.hash.replace(/^#/, "") === tab) return;
+    history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${tab}`);
+  }, [tab]);
   async function copyText(t: string) {
     try {
       await navigator.clipboard.writeText(t);
@@ -545,6 +623,25 @@ export default function SellerCreativePage() {
           </button>
         ))}
       </div>
+      {/* Shared range picker: Seller, Ads and Evergreen all read start/end,
+          so the control lives above the tab content instead of inside one. */}
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px]">
+        <button ref={rangeBtnRef} onClick={() => {
+          if (!calOpen && rangeBtnRef.current) {
+            const r = rangeBtnRef.current.getBoundingClientRect();
+            setCalPos({ top: r.bottom + 8, left: r.left });
+          }
+          setCalOpen((v) => !v);
+        }} className="rounded bg-zinc-900 px-2 py-1">{rangeLabel(start, end)} 📅</button>
+        <span className="text-[11px] text-zinc-500">Julat dikongsi semua tab · Shop organic lags ~2d</span>
+      </div>
+      {calOpen && (
+        <DateRangePicker
+          from={start} to={end} pos={calPos}
+          onApply={(f, t) => { setStart(f); setEnd(t); setCalOpen(false); }}
+          onClose={() => setCalOpen(false)}
+        />
+      )}
 
       {tab === "seller" && (
         <>
@@ -602,13 +699,6 @@ export default function SellerCreativePage() {
             </div>
           )}
           <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px]">
-            <button ref={rangeBtnRef} onClick={() => {
-              if (!calOpen && rangeBtnRef.current) {
-                const r = rangeBtnRef.current.getBoundingClientRect();
-                setCalPos({ top: r.bottom + 8, left: r.left });
-              }
-              setCalOpen((v) => !v);
-            }} className="rounded bg-zinc-900 px-2 py-1">{rangeLabel(start, end)} 📅</button>
             <button onClick={sync} disabled={syncing || fetching} className="inline-flex items-center gap-2 rounded bg-emerald-700 px-3 py-1 hover:bg-emerald-600 disabled:opacity-50">
               {syncing ? (<><Spin className="h-3 w-3 border-white/60 border-t-transparent" />Syncing…</>) : "Sync from Shop"}
             </button>
@@ -708,13 +798,6 @@ export default function SellerCreativePage() {
             </div>
           )}
           <p className="mb-2 text-[11px] text-zinc-500">Shop organic lags ~2d — today/yesterday usually return 0 rows. Probe shows <span className="font-mono">latestAvailable</span>; Sync that day or older.</p>
-          {calOpen && (
-            <DateRangePicker
-              from={start} to={end} pos={calPos}
-              onApply={(f, t) => { setStart(f); setEnd(t); setCalOpen(false); }}
-              onClose={() => setCalOpen(false)}
-            />
-          )}
           {probeOut && (
             <pre className="mb-2 max-h-96 overflow-auto rounded-lg border border-zinc-800 bg-black/40 p-2 font-mono text-[11px] text-zinc-300">
               {JSON.stringify(probeOut, null, 2)}
@@ -998,16 +1081,304 @@ export default function SellerCreativePage() {
         </div>
       )}
 
-      {tab === "ads" && (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-          <h3 className="font-medium">TikTok Ads Manager</h3>
-          <p className="mt-1 text-[12px] text-zinc-400">
-            Boost rows (spend, impressions, engagement — no sales) come from the Marketing API integrated report,
-            a different token from Shop. Not yet pulled — this tab lights up once the integrated pull lands.
-            Table <span className="font-mono">creative.ads_manager_day</span> is already migrated (038) and waiting.
-          </p>
-        </div>
-      )}
+      {tab === "ads" && (() => {
+        const all: any[] = adsData?.rows ?? [];
+        const ui = all.filter((r: any) => clsMatch(String(r.account_class ?? "affiliate")));
+        // Ads ÷ Organic is a RATIO between two overlapping lenses, not a
+        // share of a total (the ad system reads ~13% higher on one video).
+        const ratioOf = (r: any) => (num(r.organic_gmv) > 0 ? (num(r.ad_gmv) / num(r.organic_gmv)) * 100 : NaN);
+        // Plain-language form of the same ratio: 176% -> "1.8× Ads-led".
+        // A multiplier reads better than a percent (which looks like a share).
+        const multOf = (r: any) => (num(r.organic_gmv) > 0 ? num(r.ad_gmv) / num(r.organic_gmv) : NaN);
+        const bandOf = (r: any): [string, string] => {
+          const m = multOf(r);
+          if (!Number.isFinite(m)) return ["", ""];
+          if (m < 0.5) return ["Organic-led", "text-sky-300"];
+          if (m < 1) return ["Seimbang", "text-zinc-400"];
+          return ["Ads-led", "text-amber-300"];
+        };
+        const roiOf = (r: any) => (num(r.ad_spend) > 0 ? num(r.ad_gmv) / num(r.ad_spend) : NaN);
+        // Same margin rule as the rest of the app: untung = GMV×0.35 − kos.
+        const profitOf = (r: any) => (num(r.ad_spend) > 0 ? num(r.ad_gmv) * 0.35 - num(r.ad_spend) : NaN);
+        const verdictOf = (r: any): [string, string] => {
+          const roi = roiOf(r);
+          if (!Number.isFinite(roi)) return ["Organic", "border-zinc-700 text-zinc-400"];
+          if (roi >= 7) return ["Scale", "border-emerald-800 bg-emerald-950 text-emerald-300"];
+          if (roi >= 2.86) return ["Watch", "border-amber-800 bg-amber-950 text-amber-300"];
+          return ["Kill", "border-red-900 bg-red-950 text-red-300"];
+        };
+        // Quick triage chips (combinable, AND across groups). Both-winners
+        // uses the median organic GMV of the loaded rows as the bar.
+        const medOrg = (() => {
+          const v = ui.map((r: any) => num(r.organic_gmv)).filter((x) => x > 0).sort((a, b) => a - b);
+          return v.length ? v[Math.floor(v.length / 2)] : 0;
+        })();
+        const CHIPS: [string, string, (r: any) => boolean][] = [
+          ["heavy", "Ads-heavy", (r) => num(r.ad_spend) > 0 && num(r.ad_gmv) > num(r.organic_gmv)],
+          ["orgOnly", "Organic-only", (r) => !(num(r.ad_spend) > 0)],
+          ["adsOnly", "Ads-only", (r) => r.organic_gmv === null],
+          ["roiLow", "ROI < 2.86", (r) => num(r.ad_spend) > 0 && roiOf(r) < 2.86],
+          ["roiOk", "ROI ≥ 2.86", (r) => num(r.ad_spend) > 0 && roiOf(r) >= 2.86],
+          ["both", "Both winners", (r) => medOrg > 0 && num(r.organic_gmv) >= medOrg && roiOf(r) >= 2.86],
+        ];
+        const activeChips = CHIPS.filter(([id]) => adsChips.includes(id));
+        const filtered = ui.filter((r: any) => activeChips.every(([, , fn]) => fn(r)));
+        const rank = (v: number) => (Number.isFinite(v) ? v : -1);
+        const sorted = [...filtered].sort((a, b) => {
+          if (adsSort === "gmv") return num(b.ad_gmv) - num(a.ad_gmv);
+          if (adsSort === "ratio") return rank(ratioOf(b)) - rank(ratioOf(a));
+          if (adsSort === "organic") return num(b.organic_gmv) - num(a.organic_gmv);
+          if (adsSort === "profit") return rank(profitOf(b)) - rank(profitOf(a));
+          if (adsSort === "roi") return rank(roiOf(b)) - rank(roiOf(a));
+          return num(b.ad_spend) - num(a.ad_spend);
+        });
+        const t = adsData?.totals;
+        const roi = num(t?.ad_spend) > 0 ? num(t?.ad_gmv) / num(t?.ad_spend) : NaN;
+        // Previous equal-length range (same route, server-side totals).
+        const pt = prevAds?.totals;
+        const roiPrev = num(pt?.ad_spend) > 0 ? num(pt?.ad_gmv) / num(pt?.ad_spend) : NaN;
+        const dTxt = (cur: number, prev: number) => {
+          if (!Number.isFinite(prev) || prev === 0 || !Number.isFinite(cur)) return "";
+          const d = ((cur - prev) / prev) * 100;
+          return `${d >= 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(1)}% vs sebelum`;
+        };
+        const prevById = new Map<string, any>(((prevAds?.rows ?? []) as any[]).map((r: any) => [String(r.video_id), r]));
+        return (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <h3 className="font-medium">Organic vs Ads per creative</h3>
+              <div className="flex overflow-hidden rounded border border-zinc-700">
+                {(["video", "campaign"] as const).map((v) => (
+                  <button key={v} onClick={() => setAdsView(v)} className={`px-2 py-1 ${adsView === v ? "bg-zinc-200 text-zinc-900" : "text-zinc-300 hover:bg-zinc-800"}`}>
+                    {v === "video" ? "Video" : "Kempen"}
+                  </button>
+                ))}
+              </div>
+              {adsView === "video" && (<>
+              <select value={cls} onChange={(e) => setCls(e.target.value)} title="Account class (client-side, no refetch)" className="rounded bg-zinc-900 px-2 py-1">
+                <option value="all">Class: All</option>
+                <option value="internal">Internal</option>
+                <option value="top_affiliate">Top Affiliate</option>
+                <option value="affiliate">Affiliate</option>
+                <option value="inactive">Inactive</option>
+              </select>
+              <select value={adsSort} onChange={(e) => setAdsSort(e.target.value)} className="rounded bg-zinc-900 px-2 py-1">
+                <option value="spend">Sort: Ad spend</option>
+                <option value="gmv">Sort: Ad GMV</option>
+                <option value="profit">Sort: Untung ads</option>
+                <option value="roi">Sort: Ad ROI</option>
+                <option value="ratio">Sort: Ads vs Organic (×)</option>
+                <option value="organic">Sort: Organic GMV</option>
+              </select>
+              <span className="ml-1 text-zinc-500">Triage:</span>
+              {CHIPS.map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setAdsChips((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}
+                  className={`rounded-full border px-2 py-0.5 ${adsChips.includes(id) ? "border-zinc-300 bg-zinc-200 text-zinc-900" : "border-zinc-700 text-zinc-300 hover:bg-zinc-800"}`}
+                >
+                  {label}
+                </button>
+              ))}
+              {adsChips.length > 0 && (
+                <button onClick={() => setAdsChips([])} className="text-zinc-500 hover:text-zinc-200">✕ clear</button>
+              )}
+              </>)}
+              <button onClick={() => { setAdsKey(""); setAdsTick((v) => v + 1); }} disabled={adsLoading} className="rounded border border-zinc-700 px-2 py-1 hover:bg-zinc-800 disabled:opacity-50">↻ Reload</button>
+              {adsLoading && <Spin />}
+              <span className="text-zinc-500">{adsData?.error ?? ""}</span>
+            </div>
+            {t && (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                {([["Videos (organic/ads)", `${f0(num(t.organic_videos))} / ${f0(num(t.ad_videos))}`, ""],
+                  ["Organic GMV", `MYR ${f2(num(t.organic_gmv))}`, dTxt(num(t.organic_gmv), num(pt?.organic_gmv))],
+                  ["Ad GMV", `MYR ${f2(num(t.ad_gmv))}`, dTxt(num(t.ad_gmv), num(pt?.ad_gmv))],
+                  ["Ad spend", `MYR ${f2(num(t.ad_spend))}`, dTxt(num(t.ad_spend), num(pt?.ad_spend))],
+                  ["Ad ROI", Number.isFinite(roi) ? roi.toFixed(2) : "—", dTxt(roi, roiPrev)]] as [string, string, string][]).map(([k, v, d]) => (
+                  <div key={k} className="rounded-lg border border-zinc-800 bg-zinc-900 px-2 py-1.5">
+                    <div className="text-[10px] text-zinc-500">{k}</div>
+                    <div className="text-sm font-medium tabular-nums">{v}</div>
+                    {d && <div className="text-[10px] text-zinc-500 tabular-nums">{d}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="text-[11px] text-zinc-500">
+              Ads = Product GMV Max (creative.daily_rows{adsData?.adsLatest ? `, terakhir ${adsData.adsLatest}` : ""}). Organic (Seller Center) and ad GMV are two lenses on overlapping sales (ads read ~13% higher on the same video) — compare, never add. × = Ad GMV ÷ Organic GMV (1× sama, 2× iklan dua kali, 0.5× iklan separuh).
+            </p>
+            {adsView === "campaign" ? (
+              <div className="overflow-x-auto rounded-xl border border-zinc-800">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-zinc-800 text-left text-zinc-400">
+                      <th className="px-2 py-1.5">Kempen</th>
+                      <th className="px-2 py-1.5 text-right">Videos</th>
+                      <th className="px-2 py-1.5 text-right">Hari</th>
+                      <th className="px-2 py-1.5 text-right">Ad spend</th>
+                      <th className="px-2 py-1.5 text-right">Ad GMV</th>
+                      <th className="px-2 py-1.5 text-right">Orders</th>
+                      <th className="px-2 py-1.5 text-right">Imp</th>
+                      <th className="px-2 py-1.5 text-right">Klik</th>
+                      <th className="px-2 py-1.5 text-right">CTR</th>
+                      <th className="px-2 py-1.5 text-right">ROI</th>
+                      <th className="px-2 py-1.5 text-right">Untung</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(adsData?.campaigns ?? []).map((c: any) => {
+                      const cRoi = num(c.spend) > 0 ? num(c.gmv) / num(c.spend) : NaN;
+                      const cCtr = num(c.imp) > 0 ? (num(c.clicks) / num(c.imp)) * 100 : NaN;
+                      const cProf = num(c.spend) > 0 ? num(c.gmv) * 0.35 - num(c.spend) : NaN;
+                      return (
+                        <tr key={c.campaign_id} className="border-b border-zinc-800/60">
+                          <td className="px-2 py-1.5">
+                            {c.campaign_label || c.campaign_id}
+                            <div className="font-mono text-[10px] text-zinc-600">{c.campaign_id}</div>
+                          </td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{f0(num(c.videos))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{f0(num(c.days))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{f2(num(c.spend))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{f2(num(c.gmv))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{f0(num(c.orders))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{f0(num(c.imp))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{f0(num(c.clicks))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{Number.isFinite(cCtr) ? `${cCtr.toFixed(2)}%` : "—"}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{Number.isFinite(cRoi) ? cRoi.toFixed(2) : "—"}</td>
+                          <td className={`px-2 py-1.5 text-right tabular-nums ${Number.isFinite(cProf) && cProf < 0 ? "text-red-300" : ""}`}>{Number.isFinite(cProf) ? f2(cProf) : "—"}</td>
+                        </tr>
+                      );
+                    })}
+                    {!(adsData?.campaigns ?? []).length && (
+                      <tr><td colSpan={11} className="px-3 py-3 text-zinc-500">{adsLoading ? "Memuatkan…" : "Tiada baris kempen untuk julat ini."}</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+            <div className="overflow-x-auto rounded-xl border border-zinc-800">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-zinc-800 text-left text-zinc-400">
+                    <th className="px-2 py-1.5">Video</th>
+                    <th className="px-2 py-1.5">Account</th>
+                    <th className="px-2 py-1.5 text-right">Org views</th>
+                    <th className="px-2 py-1.5 text-right">Org GMV</th>
+                    <th className="px-2 py-1.5 text-right">Org orders</th>
+                    <th className="px-2 py-1.5 text-right">Ad spend</th>
+                    <th className="px-2 py-1.5 text-right">Ad GMV</th>
+                    <th className="px-2 py-1.5 text-right">Ad orders</th>
+                    <th className="px-2 py-1.5 text-right">Ad imp</th>
+                    <th className="px-2 py-1.5 text-right">Ad klik</th>
+                    <th className="px-2 py-1.5 text-right">CTR</th>
+                    <th className="px-2 py-1.5 text-right">ROI</th>
+                    <th className="px-2 py-1.5">Verdict</th>
+                    <th className="px-2 py-1.5 text-right">Ads vs Organic <Hint text="Berapa kali iklan hasilkan berbanding jualan organic video ini: 1× = sama, 2× = iklan dua kali, 0.5× = iklan separuh. Dua-dua mengira jualan yang sama dari sudut berbeza (attribution iklan biasanya lebih tinggi) — bukan pecahan jumlah, jangan ditambah." /></th>
+                    <th className="px-2 py-1.5 text-right" title="Ad GMV × 0.35 − Ad spend (same margin rule as the rest of the app)">Untung ads</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sorted.map((r: any) => {
+                    const ctr = num(r.ad_imp) > 0 ? (num(r.ad_clicks) / num(r.ad_imp)) * 100 : NaN;
+                    const rRoi = num(r.ad_spend) > 0 ? num(r.ad_gmv) / num(r.ad_spend) : NaN;
+                    const vid = String(r.video_id);
+                    return (
+                      <Fragment key={vid}>
+                        <tr onClick={() => setAdsOpen(adsOpen === vid ? null : vid)} className="cursor-pointer border-b border-zinc-800/60 hover:bg-zinc-900/60">
+                          <td className="px-2 py-1.5">
+                            <a onClick={(e) => e.stopPropagation()} className="text-sky-300 hover:underline" href={`https://www.tiktok.com/@_/video/${vid}`} target="_blank" rel="noreferrer">{vid}</a>
+                            <button onClick={(e) => { e.stopPropagation(); copyText(vid); }} title="Copy post ID" className="ml-1 rounded px-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">⧉</button>
+                          </td>
+                          <td className="max-w-40 truncate px-2 py-1.5" title={r.username ?? ""}>
+                            {r.username ? `@${String(r.username).replace(/^@/, "")}` : "—"}
+                            <span className="ml-1 text-[10px] text-zinc-500">{r.account_class}</span>
+                          </td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{r.views === null ? "—" : f0(num(r.views))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{r.organic_gmv === null ? "—" : f2(num(r.organic_gmv))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{r.organic_orders === null ? "—" : f0(num(r.organic_orders))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{r.ad_spend === null ? "—" : f2(num(r.ad_spend))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{r.ad_gmv === null ? "—" : f2(num(r.ad_gmv))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{r.ad_orders === null ? "—" : f0(num(r.ad_orders))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{r.ad_imp === null ? "—" : f0(num(r.ad_imp))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{r.ad_clicks === null ? "—" : f0(num(r.ad_clicks))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{Number.isFinite(ctr) ? `${ctr.toFixed(2)}%` : "—"}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{Number.isFinite(rRoi) ? rRoi.toFixed(2) : "—"}</td>
+                          <td className="px-2 py-1.5">
+                            {(() => { const [k, c] = verdictOf(r); return <span className={`rounded-full border px-1.5 py-0.5 text-[10px] ${c}`}>{k}</span>; })()}
+                          </td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">
+                            {Number.isFinite(multOf(r)) ? (
+                              <>
+                                <div>{multOf(r).toFixed(1)}× <span className={`text-[10px] ${bandOf(r)[1]}`}>{bandOf(r)[0]}</span></div>
+                                {(() => {
+                                  const o = num(r.organic_gmv), a = num(r.ad_gmv), tot = o + a;
+                                  return tot > 0 ? (
+                                    <div className="mt-0.5 ml-auto flex h-1 w-14 overflow-hidden rounded bg-zinc-800" title={`Organic RM${f2(o)} vs Ads RM${f2(a)}`}>
+                                      <span className="bg-sky-600" style={{ width: `${(o / tot) * 100}%` }} />
+                                      <span className="bg-amber-500" style={{ width: `${(a / tot) * 100}%` }} />
+                                    </div>
+                                  ) : null;
+                                })()}
+                              </>
+                            ) : "—"}
+                          </td>
+                          <td className={`px-2 py-1.5 text-right tabular-nums ${Number.isFinite(profitOf(r)) && profitOf(r) < 0 ? "text-red-300" : ""}`}>
+                            {Number.isFinite(profitOf(r)) ? f2(profitOf(r)) : "—"}
+                          </td>
+                        </tr>
+                        {adsOpen === vid && (
+                          <tr className="border-b border-zinc-800/60 bg-zinc-900/40">
+                            <td colSpan={15} className="px-4 py-2 text-[11px]">
+                              <div className="mb-1 text-zinc-300">
+                                Video ini: organic {r.organic_gmv === null ? "tiada" : `RM${f2(num(r.organic_gmv))}`} · iklan RM{f2(num(r.ad_gmv))}
+                                {Number.isFinite(multOf(r)) ? ` (${multOf(r).toFixed(1)}×)` : ""} · belanja iklan RM{f2(num(r.ad_spend))} · untung iklan RM{f2(profitOf(r))}
+                              </div>
+                              {(() => {
+                                const p = prevById.get(vid);
+                                if (!p) return null;
+                                const pRoi = num(p.ad_spend) > 0 ? num(p.ad_gmv) / num(p.ad_spend) : NaN;
+                                return (
+                                  <div className="mb-1 text-zinc-500 tabular-nums">
+                                    vs sebelum: spend RM{f2(num(p.ad_spend))} → RM{f2(num(r.ad_spend))} · ad GMV RM{f2(num(p.ad_gmv))} → RM{f2(num(r.ad_gmv))} · ROI {Number.isFinite(pRoi) ? pRoi.toFixed(2) : "—"} → {Number.isFinite(roiOf(r)) ? roiOf(r).toFixed(2) : "—"}
+                                  </div>
+                                );
+                              })()}
+                              {r.series?.length >= 2 && (
+                                <div className="mb-1 flex items-center gap-2 text-zinc-500">
+                                  Ad GMV harian
+                                  <span className="text-amber-300"><Spark vals={r.series.map((s: any) => num(s.gmv))} /></span>
+                                  <span>{r.series[0].d} → {r.series[r.series.length - 1].d}</span>
+                                </div>
+                              )}
+                              {r.campaigns?.length ? (
+                                <>
+                                  <div className="font-medium text-zinc-300">Kempen boost ({r.campaigns.length})</div>
+                                  {r.campaigns.map((c: any) => (
+                                    <div key={c.campaign_id} className="flex flex-wrap gap-x-3 text-zinc-400">
+                                      <span className="text-zinc-200">{c.campaign_label || c.campaign_id}</span>
+                                      <span>spend RM{f2(num(c.spend))}</span>
+                                      <span>GMV RM{f2(num(c.gmv))}</span>
+                                      <span>{f0(num(c.orders))} orders</span>
+                                      <span>{f0(num(c.days))} hari</span>
+                                    </div>
+                                  ))}
+                                </>
+                              ) : <span className="text-zinc-500">Tiada baris ads untuk video ini.</span>}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                  {!sorted.length && (
+                    <tr><td colSpan={15} className="px-3 py-3 text-zinc-500">{adsLoading ? "Memuatkan…" : "Tiada baris untuk julat ini (ads = Product GMV Max sahaja)."}</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            )}
+          </div>
+        );
+      })()}
 
       {tab === "evergreen" && (() => {
         if (evLoading) return (<div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-[12px] text-zinc-400">Memuatkan 3 bulan penuh data organik…</div>);

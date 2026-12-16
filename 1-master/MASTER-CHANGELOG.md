@@ -4,9 +4,14 @@ Repo-wide release record, newest first, in plain words. One line per shipped
 release per folder — detail lives in each folder's own changelog/plan (linked).
 Rule: whoever ships a folder release adds one line here the same session.
 
+## 16 Dec 2026
+
+- `gmvmax-auto` Ads Manager tab = organic vs ads per creative (`/api/seller-creative/ads`: FULL JOIN on post ID, campaign expand, ratio never a share/sum; Marketing API integrated pull parked in `plan.md`) — tsc clean, deployed `dpl_UpDwivWEZNbm73DUN9gCpBUJ4LW8`, uncommitted
+  -> `2-gmvmax/gmvmax-auto/CHANGELOG.md`
+
 ## 13 Dec 2026
 
-- `gmvmax-auto` Seller Creative per-product rows (045–047: product attribution + thumbnails + catalog Short names), product picker/filter/dots, post-ID copy + multi-ID popup search, toolbar redesign (More menu), hierarchical Affiliate filter, refresh-starvation fix + targeted `Refresh produk`; B159–B160, tsc clean, deployed `dpl_4pZzFgWmBir8TYQEHmcym3hiuWcf`, uncommitted
+- `gmvmax-auto` Seller Creative per-product rows (045–047: product attribution + thumbnails + catalog Short names), product picker/filter/dots, post-ID copy + multi-ID popup search, toolbar redesign (More menu), hierarchical Affiliate filter, refresh-starvation fix + targeted `Refresh produk`, per-module tab titles, product census card, Sync writes product rows, nightly image-URL sweep; B159–B160, tsc clean, deployed `dpl_nwuoQwJpJEa9EsfMczsB4gnRJNuF`, committed `4a4f29c`
   -> `2-gmvmax/gmvmax-auto/CHANGELOG.md`
 
 ## 15 Dec 2026
