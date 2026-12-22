@@ -1,5 +1,36 @@
 # TikTok strategy handoff notes
 
+## Checkpoint 2 - 22 Dec 2026 (funnel guide + 24/12 seeding review, 40/60 vs 10M)
+
+This session turned the Tarix closeout into a general funnel map, then audited the 24/12 live-event seeding campaigns. No TTAM mutations were made by me - the owner made every account edit. Repo work is docs only.
+
+### What shipped
+
+- Added `docs/funnel-audience-structure.md`: TOFU/MOFU/BOFU audience map, content by stage, exclusion-vs-retargeting pattern, impression booster placement, hygiene, checklist.
+- Linked it from `../../marketscope/audience-catalog.md`, `event-seeding-campaign-guide.md`, `1-master/MASTER-CHANGELOG.md` (15 Dec), and `1-master/MASTER-PLAN.md`.
+- Read-only TTAM checks 19-22 Dec on the 24/12 seeding set: Reach `1884813560185858`, VV `1884813790068978`, VV warm `1884991440881697`.
+
+Through 22 Dec: RM6,049.27 of RM10k spent, 4,026,323 impressions, 433,880 six-second views, split 38.8% Reach / 61.2% VV (manager target 40/60 - essentially met). Reach RM2,347.26 / 2.58M / CPM RM0.91 / freq 2.76; VV cold RM2,607.70 / 1.02M / CPM 2.55 / 29.7% 6s; warm RM1,094.31 / 0.43M / CPM 2.57 / 24.9% 6s.
+
+10M by 23 Dec is not reachable at 40/60; projected final ~6.7M. At 40/60, 10M needs ~RM17.6k total. Caps now Reach 790 + VV 845 + warm 340 = RM1,975/day, matching the RM1,975/day needed to spend the remaining RM3,950.73 over 22-23 Dec.
+
+### Bugs and lessons
+
+1. **Name must match behavior:** the "RETARGETING" adgroups had no included audience - they only excluded a 10.4M impression pool. They were net-new groups. Either include the warm stack or name them `EXCL. VIEWERS`.
+2. **Verify the saved rule, not the intent:** the 30D impression audience had empty `event_source_ids` (account-wide) although the owner believed the two seeding adgroups were selected; the 7D one had them. Enhancement ON also inflates membership.
+3. **Budget is not capacity:** a total budget does not get spent when daily caps add up to less. Caps are per adgroup; paused adgroups contribute nothing.
+4. **Incompatible KPIs:** 10M impressions and 40/60 at RM10k cannot both happen - 40/60 buys ~556 impressions/RM vs ~1,010 all-Reach.
+5. **High-frequency exclusion groups:** the Reach EXCL group hit frequency 4.30 in ~1 day at CPM 1.19 vs 0.98 cold - pause or cap them.
+6. **Sheets Post ID precision:** store 19-digit Post IDs as text. The creative tool compares as Numbers because both sides round identically, but Sheets silently rounds and breaks joins.
+
+### Open threads
+
+- Decide the final KPI: 40/60 (manager) vs 10M (needs ~RM17.6k for both).
+- Close the three campaigns on 24-25 Dec - schedule end is 2036.
+- Live-day 24/12 push: warm reminder + CI-LIVE booster only if the room is under ~10k impressions/hour; record live entrances.
+- Snapshot final results in the audience catalog after the event.
+- No commit, stage or push. `funnel-audience-structure.md` is untracked.
+
 ## Checkpoint 1 — 12 Dec 2026 (Tarix event seeding closeout + reusable guide)
 
 The session started as a practical audience discussion and became a live event-seeding review. Keep the next step grounded in actual delivery: the Tarix event is over, both campaigns are disabled, and the most useful output is the repeatable setup plus the budget/creative QA lessons—not reactivating the old event.
