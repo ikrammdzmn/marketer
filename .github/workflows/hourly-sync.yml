@@ -46,3 +46,18 @@ jobs:
           head -c 500 /tmp/hourly.json; echo
           echo "http=$CODE"
           [ "$CODE" = "200" ]
+      - name: Ping auction-ad-sync
+        if: env.SKIP != '1'
+        continue-on-error: true
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          VERCEL_BYPASS: ${{ secrets.VERCEL_BYPASS }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "CRON_SECRET missing"; exit 1; fi
+          URL="https://marketer-hw.vercel.app/api/cron/auction-ad-sync?shopNumber=1"
+          if [ -n "$VERCEL_BYPASS" ]; then URL="$URL&x-vercel-protection-bypass=$VERCEL_BYPASS"; fi
+          CODE=$(curl -sS -o /tmp/auction.json -w "%{http_code}" -m 120 \
+            -H "Authorization: Bearer $CRON_SECRET" "$URL") || exit 1
+          head -c 500 /tmp/auction.json; echo
+          echo "http=$CODE"
+          [ "$CODE" = "200" ]

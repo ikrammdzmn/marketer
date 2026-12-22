@@ -148,6 +148,11 @@ export default function SellerCreativePage() {
   const [adsSort, setAdsSort] = useState("spend");
   const [adsChips, setAdsChips] = useState<string[]>([]);
   const [adsOpen, setAdsOpen] = useState<string | null>(null);
+  const [adsTableOpen, setAdsTableOpen] = useState(true);
+  const [auctionOpen, setAuctionOpen] = useState(true);
+  const [auctionExpand, setAuctionExpand] = useState<string | null>(null);
+  const [auctionAg, setAuctionAg] = useState<Record<string, any>>({});
+  const [auctionAgLoading, setAuctionAgLoading] = useState<string | null>(null);
   const [sort, setSort] = useState("gmv");
   const [calOpen, setCalOpen] = useState(false);
   const [calPos, setCalPos] = useState<{ top: number; left: number } | null>(null);
@@ -1147,6 +1152,13 @@ export default function SellerCreativePage() {
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-[12px]">
               <h3 className="font-medium">Organic vs Ads per creative</h3>
+              <button
+                onClick={() => setAdsTableOpen((v) => !v)}
+                title={adsTableOpen ? "Collapse table" : "Expand table"}
+                className="rounded border border-zinc-700 px-1.5 py-0.5 text-zinc-400 hover:bg-zinc-800"
+              >
+                {adsTableOpen ? "▾" : "▸"}
+              </button>
               <div className="flex overflow-hidden rounded border border-zinc-700">
                 {(["video", "campaign"] as const).map((v) => (
                   <button key={v} onClick={() => setAdsView(v)} className={`px-2 py-1 ${adsView === v ? "bg-zinc-200 text-zinc-900" : "text-zinc-300 hover:bg-zinc-800"}`}>
@@ -1204,9 +1216,9 @@ export default function SellerCreativePage() {
               </div>
             )}
             <p className="text-[11px] text-zinc-500">
-              Ads = Product GMV Max (creative.daily_rows{adsData?.adsLatest ? `, terakhir ${adsData.adsLatest}` : ""}). Organic (Seller Center) and ad GMV are two lenses on overlapping sales (ads read ~13% higher on the same video) — compare, never add. × = Ad GMV ÷ Organic GMV (1× sama, 2× iklan dua kali, 0.5× iklan separuh).
+              Ads = Product GMV Max (creative.daily_rows{adsData?.adsLatest ? `, terakhir ${adsData.adsLatest}` : ""}). Organic (Seller Center) and ad GMV are two lenses on overlapping sales (ads read ~13% higher on the same video) — compare, never add. × = Ad GMV ÷ Organic GMV (1× sama, 2× iklan dua kali, 0.5× iklan separuh). Boost = auction ads (Ads Manager) yang dipetakan melalui Post ID — engagement sahaja, tiada GMV/orders.
             </p>
-            {adsView === "campaign" ? (
+            {adsTableOpen && (adsView === "campaign" ? (
               <div className="overflow-x-auto rounded-xl border border-zinc-800">
                 <table className="w-full text-xs">
                   <thead>
@@ -1269,6 +1281,10 @@ export default function SellerCreativePage() {
                     <th className="px-2 py-1.5 text-right">Ad orders</th>
                     <th className="px-2 py-1.5 text-right">Ad imp</th>
                     <th className="px-2 py-1.5 text-right">Ad klik</th>
+                    <th className="px-2 py-1.5 text-right" title="Auction/Ads Manager spend attributed to this Post ID (engagement only: no GMV/orders at that grain)">Boost spend</th>
+                    <th className="px-2 py-1.5 text-right">Boost imp</th>
+                    <th className="px-2 py-1.5 text-right">Boost 6s</th>
+                    <th className="px-2 py-1.5 text-right">Boost suka</th>
                     <th className="px-2 py-1.5 text-right">CTR</th>
                     <th className="px-2 py-1.5 text-right">ROI</th>
                     <th className="px-2 py-1.5">Verdict</th>
@@ -1300,6 +1316,10 @@ export default function SellerCreativePage() {
                           <td className="px-2 py-1.5 text-right tabular-nums">{r.ad_orders === null ? "—" : f0(num(r.ad_orders))}</td>
                           <td className="px-2 py-1.5 text-right tabular-nums">{r.ad_imp === null ? "—" : f0(num(r.ad_imp))}</td>
                           <td className="px-2 py-1.5 text-right tabular-nums">{r.ad_clicks === null ? "—" : f0(num(r.ad_clicks))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{r.boost_spend === null ? "—" : f2(num(r.boost_spend))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{r.boost_imp === null ? "—" : f0(num(r.boost_imp))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{r.boost_6s === null ? "—" : f0(num(r.boost_6s))}</td>
+                          <td className="px-2 py-1.5 text-right tabular-nums">{r.boost_likes === null ? "—" : f0(num(r.boost_likes))}</td>
                           <td className="px-2 py-1.5 text-right tabular-nums">{Number.isFinite(ctr) ? `${ctr.toFixed(2)}%` : "—"}</td>
                           <td className="px-2 py-1.5 text-right tabular-nums">{Number.isFinite(rRoi) ? rRoi.toFixed(2) : "—"}</td>
                           <td className="px-2 py-1.5">
@@ -1327,11 +1347,16 @@ export default function SellerCreativePage() {
                         </tr>
                         {adsOpen === vid && (
                           <tr className="border-b border-zinc-800/60 bg-zinc-900/40">
-                            <td colSpan={15} className="px-4 py-2 text-[11px]">
+                            <td colSpan={19} className="px-4 py-2 text-[11px]">
                               <div className="mb-1 text-zinc-300">
                                 Video ini: organic {r.organic_gmv === null ? "tiada" : `RM${f2(num(r.organic_gmv))}`} · iklan RM{f2(num(r.ad_gmv))}
                                 {Number.isFinite(multOf(r)) ? ` (${multOf(r).toFixed(1)}×)` : ""} · belanja iklan RM{f2(num(r.ad_spend))} · untung iklan RM{f2(profitOf(r))}
                               </div>
+                              {r.boost_spend !== null && (
+                                <div className="mb-1 text-zinc-500 tabular-nums">
+                                  Boost auction: RM{f2(num(r.boost_spend))} · {f0(num(r.boost_ads))} ads · {f0(num(r.boost_6s))} 6s · {f0(num(r.boost_likes))} suka · {f0(num(r.boost_follows))} follow (engagement sahaja, tiada GMV)
+                                </div>
+                              )}
                               {(() => {
                                 const p = prevById.get(vid);
                                 if (!p) return null;
@@ -1370,12 +1395,171 @@ export default function SellerCreativePage() {
                     );
                   })}
                   {!sorted.length && (
-                    <tr><td colSpan={15} className="px-3 py-3 text-zinc-500">{adsLoading ? "Memuatkan…" : "Tiada baris untuk julat ini (ads = Product GMV Max sahaja)."}</td></tr>
+                    <tr><td colSpan={19} className="px-3 py-3 text-zinc-500">{adsLoading ? "Memuatkan…" : "Tiada baris untuk julat ini (ads = Product GMV Max sahaja)."}</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
-            )}
+            ))}
+            {/* Auction / boost campaigns (non-GMV-Max): already cached hourly
+                by cron/ttam-sync in gmv.ttam_hourly_campaign. Engagement only at
+                this grain (no GMV/orders) and never part of the comparison above. */}
+            {(() => {
+              const au = adsData?.auction;
+              const at = au?.totals;
+              const pulledMy = au?.pulledAt
+                ? new Date(au.pulledAt).toLocaleString("ms-MY", { timeZone: "Asia/Kuala_Lumpur", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+                : "";
+              const chips: [string, number][] = [
+                ["Spend", num(at?.spend)], ["Imp", num(at?.imp)], ["Klik", num(at?.clicks)],
+                ["6s", num(at?.watched6s)], ["Suka", num(at?.likes)], ["Kongsi", num(at?.shares)],
+                ["Follow", num(at?.follows)], ["Profil", num(at?.profile_visits)],
+              ];
+              // Adgroup drill: live Marketing API (same route the TTAM page
+              // uses), cached per campaign for this page visit.
+              const toggleAdgroups = (cid: string) => {
+                if (auctionExpand === cid) { setAuctionExpand(null); return; }
+                setAuctionExpand(cid);
+                if (auctionAg[cid] || auctionAgLoading) return;
+                setAuctionAgLoading(cid);
+                fetch(`/api/ttam-adgroups?shopNumber=1&campaignId=${cid}&startDate=${start}&endDate=${end}`)
+                  .then((x) => x.json())
+                  .then((d) => setAuctionAg((cur) => ({ ...cur, [cid]: d })))
+                  .catch(() => setAuctionAg((cur) => ({ ...cur, [cid]: { error: "adgroup pull failed" } })))
+                  .finally(() => setAuctionAgLoading(null));
+              };
+              return (
+                <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-2 py-2 text-[11px]">
+                  <div className="mb-1 flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => setAuctionOpen((v) => !v)}
+                      title={auctionOpen ? "Collapse" : "Expand"}
+                      className="font-medium text-zinc-200 hover:text-white"
+                    >
+                      {auctionOpen ? "▾" : "▸"} Auction / boost campaigns
+                    </button>
+                    <span className="text-zinc-500">bukan Product GMV Max · engagement sahaja (tiada GMV/orders pada grain ini)</span>
+                    <span className="ml-auto text-zinc-500">
+                      cache {au?.latest ?? "—"}{pulledMy ? ` · pulled ${pulledMy}` : ""}
+                    </span>
+                  </div>
+                  {auctionOpen && (num(at?.campaigns) > 0 ? (
+                    <>
+                      <div className="mb-1.5 flex flex-wrap gap-1.5">
+                        {chips.map(([k, v]) => (
+                          <span key={k} className="rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 tabular-nums">
+                            <span className="text-zinc-500">{k} </span>{k === "Spend" ? f2(v) : f0(v)}
+                          </span>
+                        ))}
+                      </div>
+                      {num(adsData?.boostUnattributed?.spend) > 0 && (
+                        <div className="mb-1 text-zinc-500">
+                          Boost tanpa Post ID: RM{f2(num(adsData.boostUnattributed.spend))} ({f0(num(adsData.boostUnattributed.ads))} ads) — tidak dimasukkan ke baris kreatif
+                        </div>
+                      )}
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-[11px]">
+                          <thead>
+                            <tr className="border-b border-zinc-800 text-left text-zinc-400">
+                              <th className="px-1.5 py-1">Kempen</th>
+                              <th className="px-1.5 py-1 text-right">Hari</th>
+                              <th className="px-1.5 py-1 text-right">Spend</th>
+                              <th className="px-1.5 py-1 text-right">Imp</th>
+                              <th className="px-1.5 py-1 text-right">Klik</th>
+                              <th className="px-1.5 py-1 text-right">6s</th>
+                              <th className="px-1.5 py-1 text-right">Suka</th>
+                              <th className="px-1.5 py-1 text-right">Kongsi</th>
+                              <th className="px-1.5 py-1 text-right">Ikut</th>
+                              <th className="px-1.5 py-1 text-right">Profil</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(au?.campaigns ?? []).map((c: any) => {
+                              const cid = String(c.campaign_id);
+                              const ag = auctionAg[cid];
+                              return (
+                                <Fragment key={cid}>
+                                  <tr className="border-b border-zinc-800/60">
+                                    <td className="px-1.5 py-1">
+                                      <button onClick={() => toggleAdgroups(cid)} title="Adgroup drill (live dari Marketing API)" className="text-left hover:text-white">
+                                        <span className="mr-1 text-zinc-500">{auctionExpand === cid ? "▾" : "▸"}</span>
+                                        {c.campaign_label || c.campaign_name || <span className="font-mono text-zinc-400">{cid}</span>}
+                                      </button>
+                                      {!c.full_metrics && <span title="Sebahagian metrik tiada untuk kempen ini" className="ml-1 text-amber-400">*</span>}
+                                    </td>
+                                    <td className="px-1.5 py-1 text-right tabular-nums">{f0(num(c.days))}</td>
+                                    <td className="px-1.5 py-1 text-right tabular-nums">{f2(num(c.spend))}</td>
+                                    <td className="px-1.5 py-1 text-right tabular-nums">{f0(num(c.imp))}</td>
+                                    <td className="px-1.5 py-1 text-right tabular-nums">{f0(num(c.clicks))}</td>
+                                    <td className="px-1.5 py-1 text-right tabular-nums">{f0(num(c.watched6s))}</td>
+                                    <td className="px-1.5 py-1 text-right tabular-nums">{f0(num(c.likes))}</td>
+                                    <td className="px-1.5 py-1 text-right tabular-nums">{f0(num(c.shares))}</td>
+                                    <td className="px-1.5 py-1 text-right tabular-nums">{f0(num(c.follows))}</td>
+                                    <td className="px-1.5 py-1 text-right tabular-nums">{f0(num(c.profile_visits))}</td>
+                                  </tr>
+                                  {auctionExpand === cid && (
+                                    <tr className="border-b border-zinc-800/60 bg-zinc-900/40">
+                                      <td colSpan={10} className="px-2 py-1.5">
+                                        {!ag && <span className="text-zinc-500">Memuatkan adgroup… (live)</span>}
+                                        {ag?.error && <span className="text-red-300">{ag.error}</span>}
+                                        {ag?.adgroups?.length ? (
+                                          <table className="w-full text-[11px]">
+                                            <thead>
+                                              <tr className="text-left text-zinc-400">
+                                                <th className="px-1 py-0.5">Adgroup</th>
+                                                <th className="px-1 py-0.5">Status</th>
+                                                <th className="px-1 py-0.5 text-right">Spend</th>
+                                                <th className="px-1 py-0.5 text-right">Budget</th>
+                                                <th className="px-1 py-0.5 text-right">Imp</th>
+                                                <th className="px-1 py-0.5 text-right">6s</th>
+                                                <th className="px-1 py-0.5 text-right">Suka</th>
+                                                <th className="px-1 py-0.5 text-right">Kongsi</th>
+                                                <th className="px-1 py-0.5 text-right">Ikut</th>
+                                                <th className="px-1 py-0.5 text-right">Profil</th>
+                                              </tr>
+                                            </thead>
+                                            <tbody>
+                                              {(ag.adgroups as any[]).map((g) => (
+                                                <tr key={g.adgroup_id} className="border-t border-zinc-800/40">
+                                                  <td className="px-1 py-0.5">
+                                                    {g.name}
+                                                    <div className="font-mono text-[10px] text-zinc-600">{g.adgroup_id}</div>
+                                                  </td>
+                                                  <td className="px-1 py-0.5 text-zinc-400">{g.status ?? "—"}</td>
+                                                  <td className="px-1 py-0.5 text-right tabular-nums">{f2(num(g.spend))}</td>
+                                                  <td className="px-1 py-0.5 text-right tabular-nums">
+                                                    {g.budget === null ? "—" : `RM${f2(num(g.budget))}`}
+                                                    {g.budgetUsagePct !== null && g.budgetUsagePct !== undefined ? ` (${f0(num(g.budgetUsagePct))}%)` : ""}
+                                                  </td>
+                                                  <td className="px-1 py-0.5 text-right tabular-nums">{f0(num(g.metrics?.impressions))}</td>
+                                                  <td className="px-1 py-0.5 text-right tabular-nums">{f0(num(g.metrics?.video_watched_6s))}</td>
+                                                  <td className="px-1 py-0.5 text-right tabular-nums">{f0(num(g.metrics?.likes))}</td>
+                                                  <td className="px-1 py-0.5 text-right tabular-nums">{f0(num(g.metrics?.shares))}</td>
+                                                  <td className="px-1 py-0.5 text-right tabular-nums">{f0(num(g.metrics?.follows))}</td>
+                                                  <td className="px-1 py-0.5 text-right tabular-nums">{f0(num(g.metrics?.profile_visits))}</td>
+                                                </tr>
+                                              ))}
+                                            </tbody>
+                                          </table>
+                                        ) : (!ag?.error && ag ? <span className="text-zinc-500">Tiada adgroup untuk kempen ini.</span> : null)}
+                                      </td>
+                                    </tr>
+                                  )}
+                                </Fragment>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-zinc-500">
+                      {adsLoading ? "Memuatkan…" : "Tiada baris auction untuk julat ini (cron ttam-sync mengisi setiap jam)."}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         );
       })()}

@@ -159,4 +159,4 @@ Local rules (stdlib, `127.0.0.1`, `.local_secrets.json`, `cache/`) do NOT transf
 
 ## 14. Seller Creative (parked queue)
 
-- [ ] Ads Manager tab, part 2: Marketing API integrated report pull into `creative.ads_manager_day` (campaign-day boost rows incl. plays/likes/shares/follows for campaigns outside Product GMV Max), then render beside the organic-vs-ads comparison (which reads `creative.daily_rows` today). Needs an endpoint probe on the ads token first.
+- [x] Ads Manager tab, part 2 (16 Dec): auction/boost engagement beside the comparison. Probe green (`skills/tiktok-api` §2: AUCTION_CAMPAIGN day grain, campaign/get metadata, ad/get `tiktok_item_id`). No new table or writer: the rows already live in `gmv.ttam_hourly_campaign`, refreshed hourly by `cron/ttam-sync`; the Ads tab reads them fail-open (per-campaign table + totals chips + cache freshness, engagement only). Deploy `dpl_ACVkewzHoQZnMwA5ziP8tti7j5q3`.

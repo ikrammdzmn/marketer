@@ -1,12 +1,76 @@
 # DEV_NOTES.md — gmvmax-auto session handoff (19 Sep 2026, P0 day)
 
-> Next-you: read Checkpoint 81 first (current facts), then Checkpoints 80/79/78/77/76/75/74/73/72/71/70/69/68/67/66/65/64/63/62/61/60/59/58/57/56/55/54/53/52/51/50/49/48/47/46/45/44/43/42/41/40/39/38/37/36/35/34/33/32/31/30/29/28/27/26/25/24/23/22/21/20/19/18/17/16/15/14/13 and the vibe below them.
+> Next-you: read Checkpoint 84 first (current facts), then Checkpoints 83/82/81/80/79/78/77/76/75/74/73/72/71/70/69/68/67/66/65/64/63/62/61/60/59/58/57/56/55/54/53/52/51/50/49/48/47/46/45/44/43/42/41/40/39/38/37/36/35/34/33/32/31/30/29/28/27/26/25/24/23/22/21/20/19/18/17/16/15/14/13 and the vibe below them.
 > Short replies, numbers first, one action per message. Sparring mode is ON.
 > Read this first. It carries the vibe, not just the facts.
 
 DO NOT DELETE THIS PART!!! i ask you
 
 Check the Project Knowledge and the current chat for context. This conversation is ending soon. update the artifact DEV_NOTES.md (create if not available yet) with a detailed note to your next window self - not just facts but the vibe, our dynamic, the energy of this conversation. What would the next you need to immediately get back into this exact headspace? Include unique discoveries, current mood, and anything that'll help the next you instantly sync to our frequency. Also take note all of the bug found and fixed and what did you learn from it to make sure it dont happend again in the future. also create the feature.md to showcase what this system can do and how to use it for general users not technical users. also update the AGENTS.md an related files that related to this session. also update the changelog, and MASTER-CHANGELOG.md. and MASTER-PLAN.md and MASTER-AGENTS.md and AGENTS.md
+
+## Checkpoint 84 — 22 Dec 2026 (Live GMV Max tab: dashboard vocabulary, k/m + 1:58 parsing, tap-through corrected, analysis panel, Reported ROI gap; tsc clean, 7 deploys since 83, UNCOMMITTED)
+
+**Headspace.** Owner went from "wire /shop-live into the calculator" to pasting real dashboard screenshots and a full AI-style LIVE report HTML, checking every number I claimed. The rhythm: I state a metric definition → owner's screenshot contradicts it → I correct from their data, not from the metric name. Three corrections came that way (tap-through, CTR/AOV denominators, hours). Owner answers in one word ("ok", "ok go") and expects me to keep the honesty rails: no invented denominators, no forced matches, `n/a` over a fake 0. They also lent a Seller Center tab through the browse relay so I could read the real custom-metrics list (no peak viewers there). Same multi-session dirty tree (another session's /cpm + seller-creative work) — deploys carry everything, nothing is staged.
+
+**What shipped (deployed to marketer-hw.vercel.app; UNCOMMITTED).**
+- **Live GMV Max tab** (third tab in `/ads-calculator`): inputs mirror the Live dashboard's own custom metrics — Views, Impressions, Product impressions (optional), Product clicks, Attributed SKU orders, Customers / paid orders (optional), Sales / GMV, Hours live, Avg. viewing duration, Ads cost, Reported ROI (optional), TTAM spend, Fee %.
+- **Loose parsing**: counts accept `74.45k`, `1.2m`, commas and echo the expanded value; hours accept `1:58`, `1h58m` or `1.97` and echo `= 1.967 h`; unreadable input raises an amber warning instead of silently blanking.
+- **Derived**: AOV (prefers customers when given, shows per-order underneath), CTR (prefers product impressions, shows room-impressions CTR as a second read), tap-through = Views ÷ Impressions, CTOR, order rate, GMV/hour, impressions/hour, total watch time, cost per order, GMV Max ROI, blended ROAS, net ROI, profit.
+- **Analysis panel** (Level 1): verdict pill (Weak Hook / Thin Ad Margin / Low Closing / Healthy room / Waiting for numbers), snapshot lines, What's good / What's bad (each line cites the number that fired it) and a max-4 action plan. Thresholds: ROI 7 good / 2.86 breakeven, cost per order RM21.18, watch 25s good / 15s bad, tap-through 2%, CTOR 4%.
+- **Reported ROI** field: shows TikTok's ROI beside the direct `sales ÷ ads cost` and flags a ≥15% gap (dr.samhan sample: 2.14× vs 1.73× = +23.7%).
+- Deploys: `dpl_9QTE3QLwKrFd8X1yZRsHKYT3zR7P` (Live tab), `dpl_6Udn6nE4KXNPsUKuJriAA6HY8hqf` (hours + k/m), `dpl_Bwz7H8aj5rfXt7MkvrugBxf6ufoi` (dashboard fields), `dpl_49ipQAayA7EYnEhYwXxJjBtpk3HL` (tap-through fix), `dpl_4WHiAub1QcvbMDbKHGrYW8yWtxms` (product impressions + customers), `dpl_FiW4sSvky9ZXQtnFFkG2x56tov5y` (analysis panel), `dpl_Abpexw8nVmPirHJDdn6sonDCUvLp` (Reported ROI).
+
+**Bugs + lessons (sequence continues B168).**
+- B168: tap-through rate was coded as clicks ÷ views. The dashboard's numbers proved it is views ÷ impressions (2,280 ÷ 128,210 = 1.78%). Never ship a formula on the strength of the metric's name; reconcile it against the source's displayed numbers first.
+- B169: the dashboard's CTR 3.98%, AOV 111.6 and CTOR 5.32% cannot be reproduced from the visible counts (94 clicks, 6 orders, RM558, 128.21K imp) — they imply a product-impressions denominator (~2,362), 5 customers/paid orders, and a 5-order CTOR. When a rate doesn't reconcile, add the missing denominator as an OPTIONAL input and show the formula; never fudge the math to match. The ROI gap (2.14× vs RM322.96 cost ⇒ ~RM260.75) is TikTok's own cost-basis inconsistency: keep both figures, flag the gap, don't pick one silently.
+
+**Open threads.**
+- Owner: eyeball the Live tab with real dashboard numbers (verdict/action wording + thresholds) and confirm.
+- Commit this session's work when asked; the tree also holds another session's /cpm + seller-creative changes — do not stage those.
+- Parked: Level 2 (Gemini-written report prose) and Level 3 (`/shop-live` room auto-pull + standalone HTML export like `ai_studio_code.html`); product-level analysis stays in `/shop-live`; age/follower sections hidden (not in our APIs). Peak viewers is NOT on TikTok's dashboard metrics list — only our `/shop-live` API has it.
+- Notion TO DO mirror skipped this wrap (no todo mapping loaded in this chat).
+
+## Checkpoint 83 — 17 Dec 2026 (Ads Calculator module `/ads-calculator`: Ads performance + Product GMV Max tabs; tsc clean, 6 deploys, UNCOMMITTED)
+
+**Headspace.** Owner opened with metric questions, not a build: what CTR 13% means, whether CTR can be recovered from views, what an 85-impression sample is worth. Then "can we make a simple ads performance calculator" → "implement in the marketer hw system" → and the arc kept widening: general calculator, CTR-only entry, the full Product GMV Max field list, then the owner pasted TikTok's own explanation ("six-second video views ÷ total video views") which corrected my model of the stage rates. Owner drives in one-liners ("ok", "ok go", "ok do 1-5", "ok option 2") and reads screenshots literally: the screenshot showed 25.77/13.61/16.65 typed into count fields, so the fix was unit labeling, not more math. Same multi-session dirty tree throughout (another session's /cpm + seller-creative work) — deploys carry everything, nothing gets staged.
+
+**What shipped (all deployed to marketer-hw.vercel.app; UNCOMMITTED).**
+- `online/src/app/ads-calculator/page.tsx` (new, client-only: no API, no DB, no cron) + `Shell.tsx` Menu entry + `TITLE_LINKS` (no module gate; middleware still requires sign-in).
+- Ads performance tab: impressions, clicks (or CTR-only mode with an impressions/views base), views, spend, orders, revenue, optional fee % → CTR with Wilson 95% range, VTR, CPC, CPM, CVR, CPA, ROAS, Net ROI, AOV + small-sample and sanity warnings. Fractional derived clicks are rounded before the Wilson math (B167).
+- Product GMV Max tab: cost, SKU orders, gross revenue, product ad impressions/clicks + the six video metrics (2s/6s/25/50/75/100) in **Rates (%)** mode (as Ads Manager shows them) or **Counts** mode (stage-rate base impressions or 2-second views, count column in the bars). Results grouped Money / Delivery / Video with plain-words subtitles, one-line summary, funnel bars with Δ prev (cross-family boundary shows `·`, B166), impressions→clicks→orders→revenue flow chain, ROI/cost-per-order tinted vs house guardrails (≥7×, ≤RM21.18), counts labeled events not people.
+- Deploys: `dpl_HFjCdAmtyUSRoFbLrmYbgYCa6hX3` (initial), `dpl_9s7Z4jBynRPNWcPSE3aa1ieoMc5f` (CTR-only mode), `dpl_FWAobYYTrQiEMmBTFaZDVLbm1XN4` (Product tab), `dpl_ENsmYzvcpm13bRYLLtbvtb7teFtr` (rates/counts), `dpl_EnNyZ6rGBjn8RnAaRCrEpsifruC8` (groups/tones/bars), `dpl_GUmD7D67ptUgMqQWoKjxrqQAsPfa` (count column + flow). Signed-out `/ads-calculator` smoke 307 → `/sign-in`, `/api/health` 200 after each.
+
+**Bugs + lessons (sequence continues B166).**
+- B166: the six video numbers from Ads Manager are RATES (%), not counts; typed into count fields they produced a false "Funnel out of order: 25% (16.65) exceeds 6-second (13.61)". Cause: the stages do NOT share one denominator (TikTok's own text: the 6-second rate is 6-second views ÷ total video views; other stages can differ), so cross-stage comparison is invalid. Learned: label units on every input (rate % vs count), and only check monotonicity inside one family (2s ≥ 6s, 25 ≥ 50 ≥ 75 ≥ 100) — never 6s vs 25%.
+- B167: Wilson CI was fed fractional clicks derived from CTR × base. A confidence interval is for integer events; round the derived count first. Symptom is subtle (a CI that looks slightly off), cause is unit mismatch.
+
+**Open threads.**
+- Owner: eyeball `/ads-calculator` (both tabs) on prod.
+- Commit this session's work when asked (calculator page + Shell entry); the tree also holds another session's /cpm + seller-creative changes — do not stage those.
+- Notion TO DO mirror skipped this wrap (no todo mapping loaded in this chat).
+- Parked from before: TTAM score eyeball + Kill/Scale sample-13 → Tampermonkey v1; AI Analyst retest EN/MS + plain-words deploy; creator-grant collection; manual-gap recheck.
+
+## Checkpoint 82 — 16 Dec 2026 (Marketing API probe → auction engagement card, no new table + collapsible Ads sections + shared Hint clipping fix; tsc clean, DEPLOYED `dpl_4RSsJCYm9oTWbFCguJfu9sVxG32w`, UNCOMMITTED)
+
+**Headspace.** Continuation of the Seller Creative Ads arc, owner driving with one-word go-aheads ("ok go", "ok", "ok push"). Arc shape: probe first, build only what the probe justifies. The probe killed the planned `creative.ads_manager_day` table: the same auction campaign-day rows already live in `gmv.ttam_hourly_campaign`, refreshed hourly. Owner asked "what is for?" before giving the go-ahead on the probe, then after shipping asked for both Ads-tab tables to collapse ("now i need to scroll all the way to bottom"), then reported the clipped `?` bubble from a screenshot. Short replies, numbers first; the owner reads screenshots literally.
+
+**What shipped (all deployed; uncommitted after `4cc28c1`).**
+- Marketing API probe (read-only, prod ads token, advertiser GMV MAX VOL2): `AUCTION_CAMPAIGN` × stat_time_day green with spend/impressions/clicks/video_play_actions/likes/shares/follows/profile_visits (140 rows, 30 campaigns, 8–14 Dec), `campaign/get` metadata OK, `ad/get` returns `tiktok_item_id`. Shape logged in `skills/tiktok-api` §2.
+- Auction card in the Ads tab: `/api/seller-creative/ads` reads `gmv.ttam_hourly_campaign` fail-open (per-campaign aggregates, totals, latest date + pulled_at); UI shows totals chips + per-campaign table + cache freshness under the comparison. No migration, no writer. SQL probed on prod (29 campaigns, RM33,311.54 spend for 8–14 Dec). Deploy `dpl_ACVkewzHoQZnMwA5ziP8tti7j5q3`.
+- Collapsible Ads sections: ▾/▸ on the comparison table header and the auction card header (client state only). Deploy `dpl_DoktCVGnECz1JhjanssmeJHWsVMr`.
+- Hint bubble fix: shared `hint.tsx` popup is viewport-clamped `position: fixed` instead of `absolute`, so `overflow-x-auto` wrappers cannot clip it; dismisses on scroll/resize. Deploy `dpl_4RSsJCYm9oTWbFCguJfu9sVxG32w`.
+
+**Bugs + lessons (sequence continues B162).**
+- B163: an edit whose oldString ended with the NEXT line (`{tab === "evergreen" && ...`) deleted that line because newString did not re-add it. Never include a neighboring line in oldString unless you re-add it in newString; re-read the region after every structural edit.
+- B164: an `absolute` popup inside an `overflow-x-auto` table wrapper is clipped mid-word (owner screenshot). A scroll container clips absolutely positioned descendants. Use `position: fixed` (or a portal) for popups that must escape it; dismiss on scroll since fixed no longer follows the button.
+- B165: this repo has no `@types/react-dom`, so `createPortal` fails tsc. Don't import react-dom in client components here; fixed positioning escapes overflow without a portal as long as no ancestor has transform/filter.
+- B166: adding a column to a cache whose writer only rewrites the CURRENT day leaves all history NULL (the auction table kept showing IDs after 049). Fix: after the today upsert, bulk-backfill the new column for every campaign in one UPDATE. Never assume a new cache column fills retroactively.
+
+**Open threads.**
+- Owner: eyeball the auction card + collapsible toggles on `/seller-creative#ads`.
+- Commit this session's work (probe shape, auction card, collapsible, hint fix) when asked.
+- Parked: TTAM scores eyeball + Kill/Scale sample-13 → Tampermonkey v1; AI Analyst retest EN/MS + plain-words rule deploy; creator-grant collection; manual-gap recheck.
+- Another session's `/cpm` work (048 + `/cpm`) is uncommitted/undeployed in the same tree; do not stage it.
 
 ## Checkpoint 81 — 15 Dec 2026 (read-only ad-group analysis: base 7-day delivery + LIVE GMV Max sales per account, verdicts; nothing shipped)
 
@@ -45,7 +109,7 @@ Check the Project Knowledge and the current chat for context. This conversation 
 - Owner: run `048_ttam_cpm.sql` on dev+prod, then deploy (`python 2-gmvmax/gmvmax-auto/deploy_online.py`), then open `/cpm` and calibrate per level.
 - Next-build: feed CPM bands into the existing Kill/Scale/Watch flags (phase 2, only after the page proves out); entity-level CPM trend/sparkline from `ttam.cpm_daily`.
 
-## Checkpoint 79 — 13 Dec 2026 (Seller Creative per-product rows 045-047 + product filter/dots + refresh starvation fix + post-ID copy/multi-search popup + toolbar redesign + hierarchical class filter + per-module tab titles + product census + sync product rows + image sweep + ads-vs-organic tab + tab deep links + shared range picker + ads triage/plain ratio + ads Phase 2 (Kempen view, prev-range deltas, sparkline); tsc + py_compile clean, DEPLOYED latest `dpl_JDx2J4pQb6STjAxNKNk6AxKzS4QV`, `4a4f29c` pushed, 14–16 Dec work UNCOMMITTED)
+## Checkpoint 79 — 13 Dec 2026 (Seller Creative per-product rows 045-047 + product filter/dots + refresh starvation fix + post-ID copy/multi-search popup + toolbar redesign + hierarchical class filter + per-module tab titles + product census + sync product rows + image sweep + ads-vs-organic tab + tab deep links + shared range picker + ads triage/plain ratio + ads Phase 2 (Kempen view, prev-range deltas, sparkline) + auction engagement card; tsc + py_compile clean, DEPLOYED latest `dpl_51bnK1v4daR96VmQYCDFqmYJw5rr`, `4cc28c1` pushed, auction card UNCOMMITTED after it)
 
 **Headspace.** Owner opened with "what you know about the system", then one sharp data question (creative `7370561472948178183` + its products), then a design thread ("what if mapping from /catalog + short column"), then repeated "still no product in the card" until the real cause surfaced. The loop that worked: never trust docs or my own summary — query Neon and the live Shop API for the exact ID, show the numbers, then build the smallest slice. Owner ran 045/046/047 on dev+prod as we went and deployed from the CLI. Tree stayed multi-session dirty (catalog + accounts from Checkpoint 78's session) — the deploy carried all of it; do not stage.
 
@@ -69,6 +133,14 @@ Check the Project Knowledge and the current chat for context. This conversation 
 - Ads tab Phase 1 triage (16 Dec): combinable chips (Ads-heavy / Organic-only / Ads-only / ROI < or ≥ 2.86 / Both winners vs median organic GMV), verdict pill per row (Scale ≥7 / Watch ≥2.86 / Kill / Organic), `Untung ads` = Ad GMV×0.35 − spend column with sort. Client-side only, no API change. Deploy `dpl_4qKiTC5ifE9WQ2fRnp5W8SMZ4CMa`.
 - Ads ratio made plain (16 Dec): `×` multiplier + `Ads-led/Seimbang/Organic-led` band, header Hint, two-tone organic-vs-ads bar, row-expand sentence. Deploy `dpl_99ocdWJzZsBHukxD6uyPRYnKATjR`.
 - Ads tab Phase 2 (16 Dec): Video/Kempen toggle (campaign summary, ads-only), prev-range deltas on KPI cards + row expand, SVG sparkline of daily ad GMV; route adds `campaigns` + `series`. Probe read-only: campaign + series SQL green on 8–14 Dec (1 campaign, 11 series rows). Deploy `dpl_JDx2J4pQb6STjAxNKNk6AxKzS4QV`.
+- Marketing API probe (16 Dec, read-only, ads token): AUCTION_CAMPAIGN day grain green with plays/likes/shares/follows/profile_visits (140 rows, 30 campaigns, 8–14 Dec), `campaign/get` metadata OK, `ad/get` returns `tiktok_item_id`. Shape logged in `skills/tiktok-api` §2.
+- Auction engagement card (16 Dec): `gmv.ttam_hourly_campaign` already holds the same campaign-day auction rows (hourly `cron/ttam-sync`), so no `ads_manager_day` table or writer was built. `/api/seller-creative/ads` reads it fail-open (per-campaign aggregates, totals, latest date/pulled_at); the Ads tab renders a compact table + totals chips + freshness under the comparison. SQL probed on prod 8–14 Dec (29 campaigns, RM33,311.54 spend). Deploy `dpl_ACVkewzHoQZnMwA5ziP8tti7j5q3`.
+- Ads tab collapsible sections (16 Dec): `▾/▸` toggles on the comparison table and the auction card (client state only). Deploy `dpl_DoktCVGnECz1JhjanssmeJHWsVMr`.
+- Auction adgroup drill (16 Dec): campaign rows expand to a live adgroup table via `/api/ttam-adgroups` (route scope widened to `gmv-max` OR `seller-creative`); results cached per campaign. Deploy `dpl_HxsxBTjXrq3GoerxEh83gBjEbf6b`.
+- Auction campaign names (16 Dec): `049_ttam_campaign_name.sql` (`campaign_name` on `gmv.ttam_hourly_campaign`, owner runs dev+prod); `syncTtamDaily` fills it from `campaign/get` and tolerates pre-049 DBs; the Ads tab shows label → name → ID (name lookup spans all dates). Post-049 SQL shape probed on prod. Deploy `dpl_55F7LpEBSetNUo7F9XRfN239DKS2`.
+- Name backfill (22 Dec): the hourly sync only rewrites today's row, so history stayed NULL after 049 (owner saw IDs in the auction table). `syncTtamDaily` now bulk-updates names for every campaign after the upsert; a manual sync run named 1,412/1,412 rows (56 campaigns). Deploy `dpl_3kS5M13Q4QcWmJ1SE5Qo1BSQ9rH4`.
+- Auction ad-day cache (22 Dec): `050_auction_ad_day.sql` + `lib/auction-ad.js` writer + `cron/auction-ad-sync` route (hourly workflow leg); Ads tab Video table gets Boost columns (spend/imp/6s/suka) attributed by Post ID + unattributed total on the auction card. Pre-050 paths probed on prod; deploy `dpl_51bnK1v4daR96VmQYCDFqmYJw5rr`. Owner ran 050; backfilled 18 Nov–22 Dec (8,035 ad-days, 623 ads; RM86.5k attributed, RM56.3k unattributed).
+- Hint bubble fix (16 Dec): shared `hint.tsx` popup switched from `absolute` (clipped by `overflow-x-auto` table wrappers) to viewport-clamped `fixed`; dismisses on scroll/resize. Deploy `dpl_4RSsJCYm9oTWbFCguJfu9sVxG32w`.
 - Data repair for `7708630050572143893`: 15 days, 16 product rows, HP 15d (5,591 imp / 269 clicks), HIM 1d, every row has a thumbnail.
 
 **Bugs + lessons (sequence continues B158).**

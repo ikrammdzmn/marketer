@@ -72,6 +72,19 @@ Shop funnel true names (G4 full_set OK all grains 16 Oct 2026):
 all `assisted_*`, `engaged_view_rate`, `skips/video_skips/ad_skips`,
 guessed `product_page_view_rate/add_to_cart_rate/new_shop_visitors*`.
 
+Marketing API probe for `creative.ads_manager_day` (16 Dec 2026, prod ads
+token, advertiser `GMV MAX VOL2` MYR Asia/Kuala_Lumpur):
+- `AUCTION_CAMPAIGN` × `["stat_time_day","campaign_id"]` green with
+  `spend/impressions/clicks/video_play_actions/likes/shares/follows/profile_visits`
+  (8–14 Dec: 140 rows, 30 campaigns, total_page 1). `stat_time_day` arrives as
+  `"YYYY-MM-DD 00:00:00"`.
+- `advertiser/info` wraps items: `data.list[]` (fields `name/currency/timezone/
+  status/company/role/...`), not `data[]`.
+- `campaign/get` (`filtering: {campaign_ids}`) returns `campaign_name/
+  objective_type/operation_status/budget/budget_mode` for auction campaigns.
+- `ad/get` (`filtering: {ad_ids}`) returns `tiktok_item_id` (Post ID) for
+  auction ads (may be null), `video_id` null.
+
 ## 3. Identity (`ad/get` + URL tail)
 
 `ad/get` `filtering: {campaign_ids:[...]}` or `{ad_ids:[...]}`.
