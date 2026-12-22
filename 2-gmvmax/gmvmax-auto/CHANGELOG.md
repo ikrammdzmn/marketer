@@ -2,6 +2,21 @@
 
 Newest first. One line per shipped step. Rollup: `1-MASTER/MASTER-CHANGELOG.md`.
 
+## 22 Dec 2026 — Boost Calculator + Boost Advisor + planner (tsc clean, 9 deploys, UNCOMMITTED)
+
+- Boost Calculator module `/boost-calculator` (cb-calculator sheet ported 1:1, golden-tested against the sheet's own numbers): campaign picker (Active/Disabled groups), 3-day auto-fill with per-day ROI columns, params, Calculate/Save run, worst-case & targets, guidance, history. Migration `049_ttam_cb_runs.sql`. `dpl_99gvnabrXm1ASU6u25nbFFcb9JyJ`.
+- Auto-fill fixes: GMV Max metrics must come from `/gmv_max/report/get/` (integrated report 40002s `gross_revenue`, B163); base cost = total − boost budget estimate (no boost-spend field in the API); boost session count = `CREATIVE_*` sessions (list grain has no item_id, B165). Deploys `dpl_CiyCoB2VdtZQm9NyoNjmQnxSAGgj`, `dpl_9cVsXvMHMZcqqL2LRwgiK7fGxdov`.
+- Boost Advisor: current boost set scored KILL/SCALE/WATCH, staged creative scan (10 pages/request, Stop/Fetch more), cohort strip base vs boost (ROI/CPM/CTR/6s), next-in-line suggestions capped by safe slots. `dpl_CxryNGKLNrPPvVPszuQ9CN4WuZvp` (creative-grain filters, B164) + `dpl_8Qo4Jbj6fPWptuxv3wzgSX8AkHMk` (metrics).
+- Planner (read-only): Keep/Reduce/Remove per boosted creative, min RM5 per creative, projected active/budget/removed + projected safe slots, copy draft. `dpl_AqrwVrePMxsWS52WZhAxrRaSbsx9`.
+- Page redesigned (instrument-ledger direction: hairline surfaces, mono numerals, verdict rail with a stress-test ruler). `dpl_fpPweDWfxxoxMuRFWz1vj9vBPjp3`. ROI columns added `dpl_EN56SuiD7FCF66hCUazPs6RjfRUM`.
+- B163–B165 in `DEV_NOTES.md` Checkpoint 85.
+
+## 14 Dec 2026 — CPM measurement module `/cpm` (tsc clean, 2 deploys, UNCOMMITTED)
+
+- `/cpm` page + `ttam.cpm_daily`/`ttam.cpm_bands` (migration 048): per-level (Campaign/Ad group/Creative) CPM = Spend ÷ Impressions × 1,000, account average, Good/Average/Bad bands from the account's own quartiles (per objective, per level), 90-day staged sync, preview → confirm save, band history. Avg CPM ~RM1.96-1.98; Reach ~0.9, Engagement ~1.6, Video views ~3, Brand consideration ~5 (medians).
+- 30d was too thin at campaign/BC grain; 90d is the calibration default (n: campaign 39 / adgroup 430 / creative 720 at ≥10k impressions). 6 months not worth it (mix turnover).
+- B161 (campaign-grain parent ID is a dimension, not a metric), B162 (multi-row upsert placeholder stride → 42P18) in Checkpoint 80. Deploys `dpl_2YGMAx6KL2Zhs1ymjUWSpwcctadN`, `dpl_HuhdFxPiicVhHs53c6jEimURh7J9`.
+
 ## 22 Dec 2026 — Live GMV Max tab + analysis panel + Reported ROI (tsc clean, 7 deploys, UNCOMMITTED)
 
 - Live GMV Max tab (third tab in `/ads-calculator`): inputs mirror the Live dashboard's custom metrics (Views, Impressions, Product impressions, Product clicks, Attributed SKU orders, Customers/paid orders, Sales/GMV, Hours live, Avg viewing duration, Ads cost, Reported ROI, TTAM spend, Fee %). `dpl_9QTE3QLwKrFd8X1yZRsHKYT3zR7P`.

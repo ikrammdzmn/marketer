@@ -43,6 +43,8 @@ const DASH_LINK = { href: "/", label: "Dashboard", icon: P.grid, match: "/" };
 const AI_LINK = { href: "/ai", label: "AI Analyst", icon: P.target, match: "/ai" };
 const CAL_LINK = { href: "/calendar", label: "Calendar", icon: P.cal, match: "/calendar" };
 const ALL_CREATIVE_LINK = { href: "/all-creative", label: "All Creative", icon: P.film, match: "/all-creative", mod: ["gmv-max", "creative", "shop-live", "seller-creative", "live-roi"] };
+// Pure client-side math page (no data, no API) — open to every allowlisted user.
+const ADS_CALC_LINK = { href: "/ads-calculator", label: "Ads Calculator", icon: P.gauge, match: "/ads-calculator" };
 
 const SETTINGS_LINKS = [
   { href: "/presets", label: "Presets", icon: P.sliders, match: "/presets", mod: "presets" },
@@ -84,14 +86,16 @@ const SHOP_COST_LINK = { href: "/shop-cost", label: "Shop Cost", icon: P.receipt
 const LIVE_ROI_LINK = { href: "/live-roi", label: "Live ROI", icon: P.gauge, match: "/live-roi" };
 // CPM measurement (available to all allowlisted users per owner).
 const CPM_LINK = { href: "/cpm", label: "CPM", icon: P.chart, match: "/cpm" };
+// Creative boost calculator (available to all allowlisted users per owner).
+const BOOST_LINK = { href: "/boost-calculator", label: "Boost Calculator", icon: P.coins, match: "/boost-calculator" };
 
 // Browser tab title per module: "Module · Marketer HW". Built from the nav
 // constants so a new module only needs its link; longest match wins and "/"
 // matches exactly (a prefix rule would swallow every route).
 const TITLE_LINKS = [
-  DASH_LINK, AI_LINK, CAL_LINK, ALL_CREATIVE_LINK, ACCOUNTS_LINK, LIVE_BOARD_LINK,
+  DASH_LINK, AI_LINK, CAL_LINK, ALL_CREATIVE_LINK, ADS_CALC_LINK, ACCOUNTS_LINK, LIVE_BOARD_LINK,
   SELLER_CREATIVE_LINK, GMV_CREATIVE_LINK, LIVE_DASHBOARD_LINK, SHOP_COST_LINK,
-  LIVE_ROI_LINK, CPM_LINK, ...SETTINGS_LINKS,
+  LIVE_ROI_LINK, CPM_LINK, BOOST_LINK, ...SETTINGS_LINKS,
   { match: "/gmv-max", label: "GMV Max" },
 ]
   .map((l) => ({ match: l.match, label: l.label }))
@@ -376,6 +380,7 @@ export default function Shell({
     pathname === SHOP_COST_LINK.match || pathname.startsWith(SHOP_COST_LINK.match + "/") ||
     pathname === LIVE_ROI_LINK.match || pathname.startsWith(LIVE_ROI_LINK.match + "/") ||
     pathname === CPM_LINK.match || pathname.startsWith(CPM_LINK.match + "/") ||
+    pathname === BOOST_LINK.match || pathname.startsWith(BOOST_LINK.match + "/") ||
     sellerCreativeActive;
   const showAdsSec = adsSecOpen || adsSecActive || collapsed;
   const showShopsSec = shopsSecOpen || shopsSecActive || collapsed;
@@ -447,6 +452,15 @@ export default function Shell({
           <span className={labelCls}>{ALL_CREATIVE_LINK.label}</span>
         </Link>
         )}
+        <Link
+          href={ADS_CALC_LINK.href}
+          title={ADS_CALC_LINK.label}
+          onClick={() => setOpen(false)}
+          className={itemCls(pathname === ADS_CALC_LINK.match)}
+        >
+          <I d={ADS_CALC_LINK.icon} />
+          <span className={labelCls}>{ADS_CALC_LINK.label}</span>
+        </Link>
       </div>
       {canSee(scope, "gmv-max") && (
       <div className="mt-4">
@@ -626,6 +640,15 @@ export default function Shell({
         >
           <I d={CPM_LINK.icon} />
           <span className={labelCls}>{CPM_LINK.label}</span>
+        </Link>
+        <Link
+          href={BOOST_LINK.href}
+          title={BOOST_LINK.label}
+          onClick={() => setOpen(false)}
+          className={itemCls(pathname === BOOST_LINK.match)}
+        >
+          <I d={BOOST_LINK.icon} />
+          <span className={labelCls}>{BOOST_LINK.label}</span>
         </Link>
         {canSee(scope, SELLER_CREATIVE_LINK.mod) && (
         <Link

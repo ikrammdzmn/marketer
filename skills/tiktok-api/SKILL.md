@@ -36,6 +36,10 @@ Delivery: `creative_delivery_status` (Status), `orders` (SKU), `gross_revenue`,
 they WORK, round 6 green), `product_impressions/clicks/click_rate`,
 `ad_click_rate`, `ad_conversion_rate`, `ad_video_view_rate_2s/6s/p25/p50/p75/p100`.
 
+### Boost sessions (`campaign/gmv_max/session/list|get`, verified 22 Dec)
+
+`list` (advertiser_id + campaign_id) returns only ACTIVE sessions: `session_id, budget, bid_type, schedule_*, product_list[{spu_id}]` — **no `item_id`, no spend/cost/impressions** (the Ads Manager UI shows per-session cost; the public API does not expose it). `get` (session_ids, max 20) adds `item_id`. Count creative boosts by `bid_type` containing `CREATIVE` (not by item_id presence). Ended sessions cannot be listed; only fetched by ID via `get`.
+
 ### Status taxonomy (delivery axis — API-side, 9 values)
 
 `IN_QUEUE / LEARNING / DELIVERING / NOT_DELIVERING / AUTHORIZATION_NEEDED /

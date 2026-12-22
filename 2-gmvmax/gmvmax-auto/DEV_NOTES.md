@@ -1,12 +1,38 @@
 # DEV_NOTES.md — gmvmax-auto session handoff (19 Sep 2026, P0 day)
 
-> Next-you: read Checkpoint 84 first (current facts), then Checkpoints 83/82/81/80/79/78/77/76/75/74/73/72/71/70/69/68/67/66/65/64/63/62/61/60/59/58/57/56/55/54/53/52/51/50/49/48/47/46/45/44/43/42/41/40/39/38/37/36/35/34/33/32/31/30/29/28/27/26/25/24/23/22/21/20/19/18/17/16/15/14/13 and the vibe below them.
+> Next-you: read Checkpoint 85 first (current facts), then Checkpoints 84/83/82/81/80/79/78/77/76/75/74/73/72/71/70/69/68/67/66/65/64/63/62/61/60/59/58/57/56/55/54/53/52/51/50/49/48/47/46/45/44/43/42/41/40/39/38/37/36/35/34/33/32/31/30/29/28/27/26/25/24/23/22/21/20/19/18/17/16/15/14/13 and the vibe below them.
 > Short replies, numbers first, one action per message. Sparring mode is ON.
 > Read this first. It carries the vibe, not just the facts.
 
 DO NOT DELETE THIS PART!!! i ask you
 
 Check the Project Knowledge and the current chat for context. This conversation is ending soon. update the artifact DEV_NOTES.md (create if not available yet) with a detailed note to your next window self - not just facts but the vibe, our dynamic, the energy of this conversation. What would the next you need to immediately get back into this exact headspace? Include unique discoveries, current mood, and anything that'll help the next you instantly sync to our frequency. Also take note all of the bug found and fixed and what did you learn from it to make sure it dont happend again in the future. also create the feature.md to showcase what this system can do and how to use it for general users not technical users. also update the AGENTS.md an related files that related to this session. also update the changelog, and MASTER-CHANGELOG.md. and MASTER-PLAN.md and MASTER-AGENTS.md and AGENTS.md
+
+## Checkpoint 85 — 22 Dec 2026 (Boost Calculator + Boost Advisor + planner, migration 049, /boost-calculator; redesigned; tsc clean, 9 deploys this arc, UNCOMMITTED)
+
+**Headspace.** Owner shared the "cb calculator" sheet tab and asked to bring it into marketer-hw. Plan-mode Q&A locked four choices fast: own page, auto-fill + override, history in Neon, live boost sessions. Then "ok built". Same trust pattern: port the sheet faithfully, prove it with the sheet's own numbers, don't invent formulas.
+
+**What shipped (tsc clean; migration 049 run by owner dev+prod; DEPLOYED; UNCOMMITTED).**
+- `049_ttam_cb_runs.sql`: `ttam.cb_runs` (campaign_id/name, inputs/params/outputs/boost_snapshot jsonb, created_by, created_at) + campaign index. Verified on prod with a rolled-back INSERT.
+- `lib/boost-calculator.ts`: `computeBoost()` 1:1 sheet port + auto-fill (last 3 complete days from `/gmv_max/report/get/` campaign-day cost/gross_revenue; live creative-boost sessions from `GET /campaign/gmv_max/session/list/` + item mapping via `session/get/`, budget summed) + Product campaign picker via `/gmv_max/campaign/get/` + history read/save + staged creative pages (`pullCreativePages`, 10 pages/request).
+- `api/boost-calculator/route.ts`: GET picker list or `?campaign_id=` auto-fill; POST compute (save:true writes a history row) or `action:"candidates"` staged scan. Access = `requireAllowlistedUser` (owner: all users).
+- `/boost-calculator` page: campaign picker (Active/Disabled optgroups), editable 3-day table with per-day ROI(base/boost), params (target ROI, RM/creative, active creatives, boost budget), Calculate / Save run, worst-case & targets, guidance, history. Nav entry in the Shops section (no module gate).
+- **Boost Advisor card**: current set mapped session -> item_id and scored KILL/SCALE/WATCH; staged creative scan with Stop/Fetch more; cohort strip (base delivery vs creative boost: ROI/CPM/CTR/6s); suggestions ranked orders-then-ROI and capped by safe slots; window 3d default / 7d verdict-grade.
+- **Planner (read-only)**: per-creative Keep/Reduce/Remove, min RM5 per creative, projects active/budget/removed + projected safe slots via the compute endpoint (`save:false`), copyable draft. Never writes.
+- **Redesign** (instrument-ledger direction, `frontend-design` skill): square hairline surfaces, mono numerals, input/verdict split with a sticky rail, stress-test ruler (floor vs target), real sequence numbering. Base spend = total − boost budget (estimate; no boost-spend field in the API).
+
+**Deploys:** `dpl_99gvnabrXm1ASU6u25nbFFcb9JyJ` (advisor) · `dpl_CxryNGKLNrPPvVPszuQ9CN4WuZvp` (creative filters) · `dpl_EN56SuiD7FCF66hCUazPs6RjfRUM` (ROI cols) · `dpl_CiyCoB2VdtZQm9NyoNjmQnxSAGgj` (base est.) · `dpl_9cVsXvMHMZcqqL2LRwgiK7fGxdov` (session count) · `dpl_fpPweDWfxxoxMuRFWz1vj9vBPjp3` (redesign) · `dpl_8Qo4Jbj6fPWptuxv3wzgSX8AkHMk` (metrics) · `dpl_AqrwVrePMxsWS52WZhAxrRaSbsx9` (planner).
+
+**Golden test (must hold before trusting the port).** Sheet inputs (rev 2991.11/3830.05/3078.37; base 486.91/524.65/384.23; boost 506.74/534.86/384.23; target 6; RM10/creative; 1 active; RM10 budget) reproduce EXACTLY: avg rev 3299.84, base 465.26, boost 475.28, ROI 7.09/6.94, lowest 2991.11, safe 2, total 3, budget 30, worst spend 495.28, net cash 2495.83, floor 6.04, target sales 3438.70, needed 138.86, hard floor 2971.66. Key formula: `worstSpend = avgBoostCost + (recommended − currentBoost)` (not base+recommended).
+
+**Open (owner vs next-build).**
+- Owner: use `/boost-calculator` (pick campaign → check 3 days → Calculate → Fetch creatives → plan removals). Apply any boost change in Ads Manager yourself.
+- Next-build: CPM bands into the Kill/Scale/Watch flags (phase 2, only after `/cpm` proves out); optional per-session drill later.
+
+**Bugs + lessons.**
+- B163: GMV Max e-commerce metrics (`gross_revenue`, `cost`) are NOT valid on `/report/integrated/get/` (40002 invalid metric). GMV Max numbers live on `/gmv_max/report/get/` with `store_ids` + `gmv_max_promotion_type`; pull that endpoint and filter the campaign client-side.
+- B164: item-grain GMV Max report needs BOTH `filtering.campaign_ids` and `filtering.item_group_ids` (40002 otherwise). Get the SPU from `campaign/gmv_max/info` `item_group_ids` and always send both.
+- B165: `session/list` returns budget/bid_type/schedule only — no `item_id`, no spend. Count `CREATIVE_*` sessions (not item_id presence), map item via `session/get` (≤20 IDs), and treat boost spend as unavailable (base spend stays an estimate).
 
 ## Checkpoint 84 — 22 Dec 2026 (Live GMV Max tab: dashboard vocabulary, k/m + 1:58 parsing, tap-through corrected, analysis panel, Reported ROI gap; tsc clean, 7 deploys since 83, UNCOMMITTED)
 
